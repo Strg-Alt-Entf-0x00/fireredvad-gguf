@@ -24,7 +24,7 @@ if(NOT TARGET ggml)
     include(FetchContent)
     FetchContent_Declare(ggml
         GIT_REPOSITORY https://github.com/ggml-org/ggml.git
-        GIT_TAG v0.15.1
+        GIT_TAG v1.2.0
         GIT_SHALLOW TRUE
     )
     FetchContent_MakeAvailable(ggml)

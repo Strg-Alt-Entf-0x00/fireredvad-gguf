@@ -12,7 +12,7 @@ This repository allows you to run FireRedVAD on edge devices, desktops, and serv
 ## Key Achievements & Features
 
 - **100% Mathematical Parity**: The C++ inference engine has been scientifically validated to produce the exact same raw logits and probabilities as the PyTorch golden standard. All Kaldi-specific quirks (e.g., asymmetric padding, energy floor `log(max(sum, eps))`, and continuous mel-bank mapping) are natively replicated.
-- **State-of-the-Art Performance**: Built on [GGML](https://github.com/ggerganov/ggml), the engine utilizes zero-allocation graph reuse during inference, keeping memory footprints incredibly small and execution blazingly fast.
+- **State-of-the-Art Performance**: Built on [GGML](https://github.com/ggml-org/ggml), the engine utilizes zero-allocation graph reuse during inference, keeping memory footprints incredibly small and execution blazingly fast.
 - **Native Dependency-Free Audio Processing**: We implemented a custom $O(N \log N)$ Radix-2 Cooley-Tukey FFT and a Torchaudio-aligned Fbank extractor natively in C++.
 - **Memory-Safe Architecture**: The entire library is wrapped in modern C++ RAII semantics (`std::unique_ptr`, `fireredVADContext` destructors), strictly guaranteeing 0 memory leaks.
 
@@ -61,8 +61,8 @@ The library is designed for seamless CMake integration.
 ```cmake
 include(FetchContent)
 FetchContent_Declare(firered_vad
-    GIT_REPOSITORY https://github.com/Strg-Alt-Entf-0x00/FireRedVAD.cpp.git
-    GIT_TAG a7205c526c3b868bb9df4cabb228b9a11e8b52c5
+    GIT_REPOSITORY https://github.com/Strg-Alt-Entf-0x00/fireredvad-gguf.git
+    GIT_TAG main
 )
 FetchContent_MakeAvailable(firered_vad)
 target_link_libraries(your_app FireRed::vad)
@@ -100,6 +100,6 @@ The repository includes a suite of professional Python scripts:
 ## Acknowledgments
 
 - **[FireRedTeam/FireRedVAD](https://github.com/FireRedTeam/FireRedVAD)**: The original creators of the DFSMN architecture and PyTorch implementation.
-- **[GGML](https://github.com/ggerganov/ggml)**: The incredible tensor library powering the C++ inference engine.
+- **[GGML](https://github.com/ggml-org/ggml)**: The incredible tensor library powering the C++ inference engine.
 
 ---
