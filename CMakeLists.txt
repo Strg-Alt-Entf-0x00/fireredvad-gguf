@@ -21,31 +21,13 @@ option(firered_vad_BUILD_SHARED "Build shared library" OFF)
 
 # GGML (required)
 if(NOT TARGET ggml)
-    # Try to find GGML in parent directories (third-party-cpp)
-    set(GGML_SEARCH_PATHS
-        "${CMAKE_CURRENT_SOURCE_DIR}/../ggml-0.15.1"
-        "${CMAKE_CURRENT_SOURCE_DIR}/../../third-party-cpp/ggml-0.15.1"
+    include(FetchContent)
+    FetchContent_Declare(ggml
+        GIT_REPOSITORY https://github.com/ggml-org/ggml.git
+        GIT_TAG v0.15.1
+        GIT_SHALLOW TRUE
     )
-    
-    foreach(SEARCH_PATH ${GGML_SEARCH_PATHS})
-        if(EXISTS "${SEARCH_PATH}/CMakeLists.txt")
-            message(STATUS "Found GGML at: ${SEARCH_PATH}")
-            add_subdirectory("${SEARCH_PATH}" "${CMAKE_BINARY_DIR}/ggml" EXCLUDE_FROM_ALL)
-            set(GGML_FOUND TRUE)
-            break()
-        endif()
-    endforeach()
-    
-    if(NOT GGML_FOUND)
-        message(STATUS "GGML not found locally. Fetching from GitHub (Best Practice Fallback)...")
-        include(FetchContent)
-        FetchContent_Declare(ggml
-            GIT_REPOSITORY https://github.com/ggml-org/ggml.git
-            GIT_TAG        master
-            GIT_SHALLOW    TRUE
-        )
-        FetchContent_MakeAvailable(ggml)
-    endif()
+    FetchContent_MakeAvailable(ggml)
 endif()
 
 # ============================================================================

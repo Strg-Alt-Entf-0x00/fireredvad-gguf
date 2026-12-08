@@ -73,7 +73,7 @@ REM ============================================================================
 echo [2/3] Building project...
 
 cmake --build %BUILD_DIR% --config %BUILD_TYPE% -j %NUMBER_OF_PROCESSORS% ^
-    -- /p:PreferredUILang=en-US /nologo >> "%LOG%" 2>&1
+    -- /nologo >> "%LOG%" 2>&1
 
 if %ERRORLEVEL% neq 0 (
     echo [ERROR] Build failed. Check %LOG%

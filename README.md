@@ -59,8 +59,12 @@ The downloaders place PyTorch inputs in `models/py/` and GGUF models in
 The library is designed for seamless CMake integration.
 
 ```cmake
-# Add as a subdirectory or find_package
-add_subdirectory(lib/firered-vad)
+include(FetchContent)
+FetchContent_Declare(firered_vad
+    GIT_REPOSITORY https://github.com/Strg-Alt-Entf-0x00/FireRedVAD.cpp.git
+    GIT_TAG a7205c526c3b868bb9df4cabb228b9a11e8b52c5
+)
+FetchContent_MakeAvailable(firered_vad)
 target_link_libraries(your_app FireRed::vad)
 ```
 
