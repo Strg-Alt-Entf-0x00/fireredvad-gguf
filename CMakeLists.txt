@@ -145,19 +145,19 @@ endif()
 # ============================================================================
 
 # Install model file with the library (optional)
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/models/firered-vad.gguf")
-    install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/models/firered-vad.gguf"
-            DESTINATION share/firered-vad/models)
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/models/gguf/firered-vad-fp32.gguf")
+    install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/models/gguf/firered-vad-fp32.gguf"
+            DESTINATION share/firered-vad/models/gguf)
     
     # Copy to build directory for testing
-    file(COPY "${CMAKE_CURRENT_SOURCE_DIR}/models/firered-vad.gguf"
-         DESTINATION "${CMAKE_BINARY_DIR}/models")
+    file(COPY "${CMAKE_CURRENT_SOURCE_DIR}/models/gguf/firered-vad-fp32.gguf"
+         DESTINATION "${CMAKE_BINARY_DIR}/models/gguf")
     
-    message(STATUS "FireRed-VAD model found: models/firered-vad.gguf (97.57% F1 Score)")
+    message(STATUS "FireRed-VAD model found: models/gguf/firered-vad-fp32.gguf (97.57% F1 Score)")
 elseif(PROJECT_IS_TOP_LEVEL)
-    message(WARNING "FireRed-VAD model not found at models/firered-vad.gguf")
+    message(WARNING "FireRed-VAD model not found at models/gguf/firered-vad-fp32.gguf")
     message(WARNING "  Download from: https://huggingface.co/cstr/firered-vad-GGUF")
-    message(WARNING "  Place at: models/firered-vad.gguf")
+    message(WARNING "  Place at: models/gguf/firered-vad-fp32.gguf")
 endif()
 
 # ============================================================================

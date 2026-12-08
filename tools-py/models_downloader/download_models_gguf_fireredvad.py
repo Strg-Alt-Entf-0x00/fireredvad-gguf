@@ -185,8 +185,8 @@ Examples:
     parser.add_argument(
         '--output',
         type=Path,
-        default=Path(__file__).parent.parent / 'models_gguf',
-        help='Output directory for GGUF models (default: ../models_gguf)'
+        default=Path(__file__).resolve().parents[2] / 'models' / 'gguf',
+        help='Output directory for GGUF models (default: models/gguf)'
     )
     parser.add_argument(
         '--no-debug',

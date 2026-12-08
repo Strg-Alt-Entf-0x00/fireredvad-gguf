@@ -22,8 +22,8 @@ import hashlib
 # Configuration
 HUGGINGFACE_REPO = "FireRedTeam/FireRedVAD"
 BASE_URL = f"https://huggingface.co/{HUGGINGFACE_REPO}/resolve/main"
-# Default output directory relative to project root (one level up from tools/)
-DEFAULT_OUTPUT_DIR = "../models_pth"
+# Default output directory in the project root
+DEFAULT_OUTPUT_DIR = Path(__file__).resolve().parents[2] / "models" / "py"
 
 # Available models with metadata
 MODELS = {
@@ -364,9 +364,9 @@ After downloading, use convert_all_models.bat to convert PTH to GGUF format.
     
     parser.add_argument(
         '--output', '-o',
-        type=str,
+        type=Path,
         default=DEFAULT_OUTPUT_DIR,
-        help=f'Output directory for models (default: models_pth in project root)'
+        help='Output directory for models (default: models/py in project root)'
     )
     
     parser.add_argument(
@@ -392,7 +392,7 @@ After downloading, use convert_all_models.bat to convert PTH to GGUF format.
         list_models()
         return
     
-    output_dir = Path(args.output).resolve()
+    output_dir = args.output.resolve()
     
     # Download specific model or all models
     if args.model:

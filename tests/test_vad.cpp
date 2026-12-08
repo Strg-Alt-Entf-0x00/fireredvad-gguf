@@ -16,7 +16,7 @@ int main() {
     
     try {
         std::cout << "[TEST 1] Initialize VAD...\n";
-        firered::VAD vad("models/firered-vad.gguf");
+        firered::VAD vad("models/gguf/firered-vad-fp32.gguf");
         std::cout << "  PASS\n\n";
         tests_passed++;
         

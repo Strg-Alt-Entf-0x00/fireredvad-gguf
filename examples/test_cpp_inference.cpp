@@ -25,7 +25,7 @@ int main(int argc, char** argv) {
     // Check arguments
     if (argc < 2) {
         std::cerr << "Usage: " << argv[0] << " <model.gguf>\n";
-        std::cerr << "Example: " << argv[0] << " ../models_gguf/firered-vad-fp32.gguf\n";
+        std::cerr << "Example: " << argv[0] << " ../models/gguf/firered-vad-fp32.gguf\n";
         return 1;
     }
     

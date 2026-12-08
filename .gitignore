@@ -1,100 +1,42 @@
-﻿# Build directories
-build/
-install/
-out/
+﻿# ============================================================================
+# Build and Package Output
+# ============================================================================
+/build/
+/build*/
+/release-consumer/build*/
+/dist/
+/install/
 
-# Log files
-logs/
+# ============================================================================
+# IDE and Editor Files
+# ============================================================================
+.vs/
+*.user
+*.suo
 
-# Downloaded GGUF models
-models_gguf/
-*.gguf
-# Uncomment to also ignore debug JSON files:
-# *-debug.json
-
-# Downloaded PTH models
-models_pth/
-*.pth
-*.pth.tar
-*.ark
-
-# Python cache
+# ============================================================================
+# Python Artifacts
+# ============================================================================
 __pycache__/
 *.py[cod]
-*$py.class
-*.so
-.Python
+*.egg-info/
 
-# Project documentation (internal)
-.docs/
+# ============================================================================
+# Local Model Data
+# ============================================================================
+/models/
 
-# CMake generated files
-CMakeCache.txt
-CMakeFiles/
-cmake_install.cmake
-Makefile
-*.cmake
-
-# Compiled object files
-*.o
-*.obj
-*.lo
-*.slo
-
-# Precompiled headers
-*.gch
-*.pch
-
-# Compiled dynamic libraries
-*.so
-*.so.*
-*.dylib
-*.dll
-
-# Compiled static libraries
-*.a
-*.lib
-*.lai
-*.la
-
-# Executables
-*.exe
-*.out
-*.app
-
-# Debug files
-*.dSYM/
-*.su
-*.idb
-*.pdb
-
-# Visual Studio files
-.vs/
-*.vcxproj.user
-*.suo
-*.sdf
-*.opensdf
-*.VC.db
-*.VC.opendb
-
-# IDE files
-.vscode/
-.idea/
-*.sublime-*
-
-# OS generated files
-.DS_Store
-.DS_Store?
-._*
-.Spotlight-V100
-.Trashes
-ehthumbs.db
-Thumbs.db
-Desktop.ini
-
-# Temporary files
+# ============================================================================
+# Common Backup and Temporary Files
+# ============================================================================
+*.old
+*.bak
+*.log
 *.tmp
 *.temp
-*.swp
-*.swo
-*~
+.clangd
+
+# ============================================================================
+# Hidden Directories
+# ============================================================================
+**/.*/

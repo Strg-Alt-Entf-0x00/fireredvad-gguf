@@ -108,15 +108,15 @@ echo ========================================
 echo.
 
 REM Check if model exists
-if exist "models\firered-vad.gguf" (
-    echo [OK] FireRed-VAD model found: models\firered-vad.gguf
+if exist "models\gguf\firered-vad-fp32.gguf" (
+    echo [OK] FireRed-VAD model found: models\gguf\firered-vad-fp32.gguf
     echo      Accuracy: 97.57%% F1 Score ^(FLEURS-VAD-102^)
     echo      Languages: 100+ ^(multilingual^)
     echo      Size: 2.4 MB
 ) else (
     echo WARNING: FireRed-VAD model not found!
     echo   Download from: https://huggingface.co/cstr/firered-vad-GGUF
-    echo   Place at: models\firered-vad.gguf
+    echo   Place at: models\gguf\firered-vad-fp32.gguf
 )
 echo.
 

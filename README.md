@@ -21,6 +21,9 @@ This repository allows you to run FireRedVAD on edge devices, desktops, and serv
 We host all pre-converted, quantized models on HuggingFace:
 **[Strg-Alt-Entf-0x00/FireRedVAD-GGUF](https://huggingface.co/Strg-Alt-Entf-0x00/FireRedVAD-GGUF)**
 
+The downloaders place PyTorch inputs in `models/py/` and GGUF models in
+`models/gguf/`.
+
 *Note: Please ensure you are using models uploaded **after August 30, 2026**, as earlier versions contained a transposition error in the FSMN lookahead filters.*
 
 | Model Type | Target Use-Case | Latency / Context | Lookback / Lookahead |

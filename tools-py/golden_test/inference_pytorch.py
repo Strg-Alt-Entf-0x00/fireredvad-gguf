@@ -381,11 +381,7 @@ def test_feature_extraction():
         sys.exit(1)
     
     audio_path = Path(sys.argv[1])
-    pth_dir = Path("../../models_pth").resolve()
-    
-    # Fix path - models_pth is in firered-vad root
-    if not pth_dir.exists():
-        pth_dir = Path(__file__).parent.parent.parent / "models_pth"
+    pth_dir = Path(__file__).resolve().parents[2] / "models" / "py"
     
     print(f"Testing feature extraction on: {audio_path}")
     print()

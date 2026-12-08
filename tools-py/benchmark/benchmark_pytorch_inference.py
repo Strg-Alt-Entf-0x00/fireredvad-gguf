@@ -468,7 +468,7 @@ def main():
     
     # Default directories
     if args.pth_dir is None:
-        args.pth_dir = Path(__file__).parent.parent / "models_pth"
+        args.pth_dir = Path(__file__).resolve().parents[2] / "models" / "py"
     if args.audio_dir is None:
         args.audio_dir = Path(__file__).parent.parent / "example_wave"
     

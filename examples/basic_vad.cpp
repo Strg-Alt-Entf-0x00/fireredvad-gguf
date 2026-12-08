@@ -12,7 +12,7 @@ int main() {
     std::cout << "===================\n\n";
     
     // Initialize VAD
-    firered::VAD vad("models/firered-vad.gguf");
+    firered::VAD vad("models/gguf/firered-vad-fp32.gguf");
     
     std::cout << "VAD initialized successfully\n\n";
     

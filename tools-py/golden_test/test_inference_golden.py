@@ -233,9 +233,9 @@ def main():
     
     # Default directories
     if args.pth_dir is None:
-        args.pth_dir = Path(__file__).parent.parent.parent / "models_pth"
+        args.pth_dir = Path(__file__).resolve().parents[2] / "models" / "py"
     if args.gguf_dir is None:
-        args.gguf_dir = Path(__file__).parent.parent.parent / "models_gguf"
+        args.gguf_dir = Path(__file__).resolve().parents[2] / "models" / "gguf"
     
     # Verify audio file exists
     if not args.audio.exists():

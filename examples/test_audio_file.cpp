@@ -132,7 +132,7 @@ int main(int argc, char** argv) {
     
     if (argc < 3) {
         std::cerr << "Usage: " << argv[0] << " <model.gguf> <audio.wav>\n";
-        std::cerr << "Example: " << argv[0] << " ../models_gguf/firered-vad-fp32.gguf ../example_wave/speech-mic-test.wav\n";
+        std::cerr << "Example: " << argv[0] << " ../models/gguf/firered-vad-fp32.gguf ../example_wave/speech-mic-test.wav\n";
         return 1;
     }
     
