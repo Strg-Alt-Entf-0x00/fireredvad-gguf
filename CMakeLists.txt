@@ -15,7 +15,6 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 # Options
-option(firered_vad_BUILD_TESTS "Build FireRed VAD tests" OFF)
 option(firered_vad_BUILD_EXAMPLES "Build FireRed VAD examples" ON)
 option(firered_vad_USE_CUDA "Enable CUDA support" OFF)
 option(firered_vad_BUILD_SHARED "Build shared library" OFF)
@@ -182,14 +181,6 @@ if(firered_vad_BUILD_EXAMPLES)
 endif()
 
 # ============================================================================
-# Tests (Optional)
-# ============================================================================
-
-if(firered_vad_BUILD_TESTS)
-    enable_testing()
-    add_subdirectory(tests)
-endif()
-
 # ============================================================================
 # Configuration Summary
 # ============================================================================
@@ -208,7 +199,6 @@ else()
 endif()
 message(STATUS "Shared Library: ${firered_vad_BUILD_SHARED}")
 message(STATUS "CUDA Support:   ${firered_vad_USE_CUDA}")
-message(STATUS "Build Tests:    ${firered_vad_BUILD_TESTS}")
 message(STATUS "Build Examples: ${firered_vad_BUILD_EXAMPLES}")
 message(STATUS "========================================")
 message(STATUS "")
