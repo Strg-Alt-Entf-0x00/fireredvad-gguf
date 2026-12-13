@@ -13,7 +13,7 @@ This repository allows you to run FireRedVAD on edge devices, desktops, and serv
 
 - **100% Mathematical Parity**: The C++ inference engine has been scientifically validated to produce the exact same raw logits and probabilities as the PyTorch golden standard. All Kaldi-specific quirks (e.g., asymmetric padding, energy floor `log(max(sum, eps))`, and continuous mel-bank mapping) are natively replicated.
 - **State-of-the-Art Performance**: Built on [GGML](https://github.com/ggml-org/ggml), the engine utilizes zero-allocation graph reuse during inference, keeping memory footprints incredibly small and execution blazingly fast.
-- **Native Dependency-Free Audio Processing**: We implemented a custom $O(N \log N)$ Radix-2 Cooley-Tukey FFT and a Torchaudio-aligned Fbank extractor natively in C++.
+- **Native Audio Processing**: A custom $O(N \log N)$ Radix-2 Cooley-Tukey FFT and Torchaudio-aligned Fbank extractor are implemented in C++.
 - **Memory-Safe Architecture**: The entire library is wrapped in modern C++ RAII semantics (`std::unique_ptr`, `fireredVADContext` destructors), strictly guaranteeing 0 memory leaks.
 
 ## Pre-converted GGUF Models
@@ -21,8 +21,9 @@ This repository allows you to run FireRedVAD on edge devices, desktops, and serv
 We host all pre-converted, quantized models on HuggingFace:
 **[Strg-Alt-Entf-0x00/FireRedVAD-GGUF](https://huggingface.co/Strg-Alt-Entf-0x00/FireRedVAD-GGUF)**
 
-The downloaders place PyTorch inputs in `models/py/` and GGUF models in
-`models/gguf/`.
+Use the included downloaders to retrieve PyTorch weights or pre-converted GGUF
+models. The inference library requires GGML but does not require PyTorch or
+Torchaudio at runtime.
 
 *Note: Please ensure you are using models uploaded **after August 30, 2026**, as earlier versions contained a transposition error in the FSMN lookahead filters.*
 
@@ -43,8 +44,7 @@ The downloaders place PyTorch inputs in `models/py/` and GGUF models in
 
 ## Scientific Benchmarks
 
-*Hardware: Standard Windows Desktop CPU (x86_64, Single Threaded). Audio length: 18.696s.*
-*Date: 2026-08-30*
+*Recorded platform: Windows, x86_64, single-threaded CPU. Audio length: 18.696s. Measurement date: 2026-08-30. The CPU model, memory configuration, Windows build, and exact run time were not recorded; treat these historical figures as reference values, not a reproducible benchmark.*
 
 | Model (FP32) | Inference Time | Real-Time Factor (RTF) | Processing Speed | PyTorch Parity |
 |---|---|---|---|---|
