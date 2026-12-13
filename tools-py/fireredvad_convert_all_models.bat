@@ -26,7 +26,11 @@ if errorlevel 1 (
 )
 set "PATH=%VENV_DIR%\Scripts;%PATH%"
 pushd "%PROJECT_ROOT%"
-"%PYTHON%" "%PYTHON_SCRIPT%" --all --quant all --debug %*
+if "%~1"=="" (
+    "%PYTHON%" "%PYTHON_SCRIPT%" --all --quant all --debug
+) else (
+    "%PYTHON%" "%PYTHON_SCRIPT%" %*
+)
 set "RESULT=%errorlevel%"
 popd
 exit /b %RESULT%
