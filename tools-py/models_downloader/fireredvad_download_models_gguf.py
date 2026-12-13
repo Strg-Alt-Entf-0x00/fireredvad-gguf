@@ -43,7 +43,6 @@ def download_file(repo_id: str, remote_path: str, local_dir: Path, filename: str
             repo_id=repo_id,
             filename=remote_path,
             local_dir=local_dir,
-            local_dir_use_symlinks=False
         )
         
         # Move from nested structure to flat structure
@@ -162,12 +161,12 @@ def main():
         description="Download FireRed-VAD GGUF models from HuggingFace",
         epilog="""
 Examples:
-  python download_gguf_models.py                           # Download all models
-  python download_gguf_models.py --model vad               # Download only VAD models
-  python download_gguf_models.py --quant int8-ch           # Download only INT8-CH models
-  python download_gguf_models.py --model stream-vad --quant fp32  # Specific model
-  python download_gguf_models.py --list                    # List available models
-  python download_gguf_models.py --no-debug                # Skip debug.json files
+  python fireredvad_download_models_gguf.py                # Download all models
+  python fireredvad_download_models_gguf.py --model vad
+  python fireredvad_download_models_gguf.py --quant int8-ch
+  python fireredvad_download_models_gguf.py --model stream-vad --quant fp32
+  python fireredvad_download_models_gguf.py --list
+  python fireredvad_download_models_gguf.py --no-debug
         """
     )
     parser.add_argument(
@@ -185,8 +184,8 @@ Examples:
     parser.add_argument(
         '--output',
         type=Path,
-        default=Path(__file__).resolve().parents[2] / 'models' / 'gguf',
-        help='Output directory for GGUF models (default: models/gguf)'
+        default=Path(__file__).resolve().parents[2] / '.models' / 'gguf',
+        help='Output directory for GGUF models (default: project model storage)'
     )
     parser.add_argument(
         '--no-debug',
