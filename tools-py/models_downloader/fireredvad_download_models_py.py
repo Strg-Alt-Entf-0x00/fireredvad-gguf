@@ -4,9 +4,9 @@ FireRed-VAD PTH Model Downloader
 Downloads original PyTorch .pth.tar models from HuggingFace repository.
 
 Usage:
-    python download_pth_models.py                    # Download all models
-    python download_pth_models.py --model vad        # Download specific model
-    python download_pth_models.py --list             # List available models
+    python fireredvad_download_models_py.py           # Download all models
+    python fireredvad_download_models_py.py --model vad
+    python fireredvad_download_models_py.py --list
 """
 
 import argparse
@@ -23,7 +23,7 @@ import hashlib
 HUGGINGFACE_REPO = "FireRedTeam/FireRedVAD"
 BASE_URL = f"https://huggingface.co/{HUGGINGFACE_REPO}/resolve/main"
 # Default output directory in the project root
-DEFAULT_OUTPUT_DIR = Path(__file__).resolve().parents[2] / "models" / "py"
+DEFAULT_OUTPUT_DIR = Path(__file__).resolve().parents[2] / ".models" / "py"
 
 # Available models with metadata
 MODELS = {
@@ -321,7 +321,7 @@ def download_all_models(output_dir: Path, force: bool = False) -> None:
     if successful == total_models:
         print_success("\nAll models downloaded successfully!")
         print_info(f"Models saved to: {output_dir.absolute()}")
-        print_info("\nNext step: Run convert_all_models.bat to convert PTH to GGUF")
+        print_info("\nNext step: Run fireredvad_convert_all_models.bat to convert PTH to GGUF")
     elif successful > 0:
         print_warning("\nSome models downloaded successfully, but some failed")
     else:
@@ -336,16 +336,16 @@ def main() -> None:
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-  python download_pth_models.py                     # Download all models
-  python download_pth_models.py --model vad         # Download VAD model only
-  python download_pth_models.py --model stream-vad  # Download Streaming VAD model
-  python download_pth_models.py --list              # List available models
-  python download_pth_models.py --output ./models   # Custom output directory
-  python download_pth_models.py --force             # Force re-download existing files
+  python fireredvad_download_models_py.py            # Download all models
+  python fireredvad_download_models_py.py --model vad
+  python fireredvad_download_models_py.py --model stream-vad
+  python fireredvad_download_models_py.py --list
+  python fireredvad_download_models_py.py --output ./models
+  python fireredvad_download_models_py.py --force
 
 Available models: vad, stream-vad, aed
 
-After downloading, use convert_all_models.bat to convert PTH to GGUF format.
+After downloading, use fireredvad_convert_all_models.bat to convert PTH to GGUF format.
         """
     )
     
@@ -366,7 +366,7 @@ After downloading, use convert_all_models.bat to convert PTH to GGUF format.
         '--output', '-o',
         type=Path,
         default=DEFAULT_OUTPUT_DIR,
-        help='Output directory for models (default: models/py in project root)'
+        help='Output directory for models (default: project model storage)'
     )
     
     parser.add_argument(
@@ -399,7 +399,7 @@ After downloading, use convert_all_models.bat to convert PTH to GGUF format.
         print_header(f"FireRed-VAD PTH Model Downloader")
         if download_model(args.model, output_dir, args.force):
             print_success(f"\nModel saved to: {output_dir.absolute()}")
-            print_info("\nNext step: Run convert_all_models.bat to convert PTH to GGUF")
+            print_info("\nNext step: Run fireredvad_convert_all_models.bat to convert PTH to GGUF")
         else:
             print_error("\nDownload failed")
             sys.exit(1)

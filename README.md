@@ -108,8 +108,8 @@ CUDA builds require a compatible CUDA toolkit and GPU-enabled GGML toolchain.
 
 The repository includes a suite of professional Python scripts:
 
-- `tools/download_pth_models.bat`: Fetches the original PyTorch weights.
 - `tools/convert_all_models.bat`: Batch converts all architectures into all quantizations.
+- `tools-py/fireredvad_download_models_py.bat`: Fetches the original PyTorch weights.
 - `tools-py/fireredvad_convert_all_models.bat`: Batch converts all architectures into all quantizations and bootstraps its isolated Python environment.
 
 ## License
