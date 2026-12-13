@@ -108,6 +108,7 @@ CUDA builds require a compatible CUDA toolkit and GPU-enabled GGML toolchain.
 
 The repository includes a suite of professional Python scripts:
 
+- `tools-py/models_converter/fireredvad_convert_models.py`: Converts original PyTorch `.pth.tar` checkpoints to `gguf`. Handles FSMN filter time-reversal mathematically required for GGML cross-correlation.
 - `tools-py/fireredvad_download_models_py.bat`: Fetches the original PyTorch weights.
 - `tools-py/fireredvad_download_models_gguf.bat`: Fetches published GGUF models.
 - `tools-py/fireredvad_convert_all_models.bat`: Batch converts all architectures into all quantizations and bootstraps its isolated Python environment.
