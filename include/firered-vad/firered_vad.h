@@ -5,7 +5,7 @@
 // Input: 16kHz mono audio (float32)
 // Output: Speech probability per 10ms hop (0.0 = silence, 1.0 = speech)
 //
-// License: Apache 2.0
+// License: PolyForm Noncommercial License 1.0.0
 // Reference: https://huggingface.co/FireRedTeam/FireRedVAD
 
 #pragma once

@@ -1,11 +1,11 @@
 # FireRed-VAD (C++ / GGUF) - High-Performance Inference Engine
 
-[![Version](https://img.shields.io/badge/version-1.1.0-blue.svg)](https://github.com/Strg-Alt-Entf-0x00/firered-vad)
-[![License](https://img.shields.io/badge/license-Apache%202.0-green.svg)](LICENSE)
+[![Version](https://img.shields.io/badge/version-1.1.0-blue.svg)](https://github.com/Strg-Alt-Entf-0x00/fireredvad-gguf)
+[![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial-blue.svg)](LICENSE)
 [![Status](https://img.shields.io/badge/status-Production%20Ready-brightgreen.svg)]()
 [![Parity](https://img.shields.io/badge/PyTorch%20Parity-100%25-success.svg)]()
 
-A **zero-dependency, memory-safe, and highly optimized C++ inference engine** for [FireRedTeam/FireRedVAD](https://huggingface.co/FireRedTeam/FireRedVAD). We provide a complete end-to-end pipeline including native Kaldi Fbank extraction, exact CMVN normalization, and GGML-based DFSMN graph execution.
+A **memory-safe, highly optimized C++ inference engine** for [FireRedTeam/FireRedVAD](https://huggingface.co/FireRedTeam/FireRedVAD). It provides a complete end-to-end pipeline including native Kaldi Fbank extraction, CMVN normalization, and GGML-based DFSMN graph execution.
 
 This repository allows you to run FireRedVAD on edge devices, desktops, and servers without PyTorch, Torchaudio, or Kaldi, achieving up to **~53x realtime** processing speed on a single CPU core.
 
@@ -112,6 +112,12 @@ The repository includes a suite of professional Python scripts:
 - `tools/download_pth_models.bat`: Fetches the original PyTorch weights.
 - `tools/convert_all_models.bat`: Batch converts all architectures into all quantizations.
 - `tools/golden_test/test_weight_fidelity.py`: Validates GGUF weight integrity against original PyTorch tensors.
+## License
+
+This project is available under the
+[PolyForm Noncommercial License 1.0.0](LICENSE). For commercial licensing,
+contact the project owner through
+[GitHub](https://github.com/Strg-Alt-Entf-0x00).
 
 ## Acknowledgments
 
