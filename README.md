@@ -75,13 +75,16 @@ target_link_libraries(your_app FireRed::vad)
 
 int main() {
     // 1. Initialize the engine (RAII memory safe)
-    firered::fireredVAD detector("models/firered-stream-vad-int8-ch.gguf");
+    firered::fireredVAD detector("path/to/firered-stream-vad-int8-ch.gguf");
     
     // 2. Load 16kHz Float32 PCM Audio
-    std::vector<float> audio_samples = /* ... */;
+    std::vector<float> audio_samples(16000, 0.0f);
     
     // 3. Run Inference
-    float speech_prob = detector.detect(audio_samples, 16000);
+    const float speech_prob = detector.detect(audio_samples, 16000);
+    if (speech_prob < 0.0f) {
+        return 1;
+    }
     
     std::cout << "Speech probability: " << speech_prob << std::endl;
     return 0;

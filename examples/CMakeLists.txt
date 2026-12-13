@@ -1,5 +1,11 @@
 # Examples CMakeLists.txt
 
+# Basic VAD example
+add_executable(basic_vad basic_vad.cpp)
+target_link_libraries(basic_vad PRIVATE FireRed::vad)
+target_compile_features(basic_vad PRIVATE cxx_std_20)
+install(TARGETS basic_vad RUNTIME DESTINATION bin)
+
 # Test C++ Inference
 add_executable(test_cpp_inference test_cpp_inference.cpp)
 

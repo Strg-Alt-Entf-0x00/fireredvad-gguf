@@ -1,43 +1,30 @@
-// ==============================================================================
-// basic_vad.cpp - Simple Voice Activity Detection Example
-// ==============================================================================
+#include <firered-vad/firered_vad.h>
 
-#include <firered-vad/vad.h>
+#include <exception>
 #include <iostream>
+#include <string>
 #include <vector>
-#include <cmath>
 
-int main() {
-    std::cout << "FireRed-VAD Example\n";
-    std::cout << "===================\n\n";
-    
-    // Initialize VAD
-    firered::VAD vad("models/gguf/firered-vad-fp32.gguf");
-    
-    std::cout << "VAD initialized successfully\n\n";
-    
-    // Generate test audio (sine wave = speech-like signal)
-    const int sample_rate = 16000;
-    const int frame_size = 512;
-    std::vector<float> audio_frame(frame_size);
-    
-    // Test with speech-like signal
-    std::cout << "Testing with sine wave (simulated speech):\n";
-    for (int i = 0; i < frame_size; ++i) {
-        audio_frame[i] = 0.5f * std::sin(2.0f * 3.14159f * 440.0f * i / sample_rate);
+int main(int argc, char** argv) {
+    const std::string modelPath = argc > 1
+        ? argv[1]
+        : ".models/gguf/firered-vad-fp32.gguf";
+
+    try {
+        firered::fireredVAD detector(modelPath);
+        const std::vector<float> silence(16000, 0.0f);
+        const float probability = detector.detect(silence, 16000);
+        if (probability < 0.0f) {
+            std::cerr << "VAD inference failed.\n";
+            return 1;
+        }
+
+        std::cout << "Speech probability for one second of silence: "
+                  << probability << '\n';
+        return 0;
     }
-    
-    bool is_speech = vad.detect(audio_frame.data(), audio_frame.size());
-    std::cout << "  Result: " << (is_speech ? "SPEECH DETECTED" : "No speech") << "\n\n";
-    
-    // Test with silence
-    std::cout << "Testing with silence:\n";
-    std::fill(audio_frame.begin(), audio_frame.end(), 0.0f);
-    
-    is_speech = vad.detect(audio_frame.data(), audio_frame.size());
-    std::cout << "  Result: " << (is_speech ? "SPEECH DETECTED" : "No speech") << "\n\n";
-    
-    std::cout << "Example completed\n";
-    
-    return 0;
+    catch (const std::exception& error) {
+        std::cerr << "Could not run FireRed-VAD: " << error.what() << '\n';
+        return 1;
+    }
 }
