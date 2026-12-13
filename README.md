@@ -108,10 +108,10 @@ CUDA builds require a compatible CUDA toolkit and GPU-enabled GGML toolchain.
 
 The repository includes a suite of professional Python scripts:
 
-- `tools/models_converter/models_converter.py`: Converts original PyTorch `.pth.tar` checkpoints to `gguf`. Handles FSMN filter time-reversal mathematically required for GGML cross-correlation.
 - `tools/download_pth_models.bat`: Fetches the original PyTorch weights.
 - `tools/convert_all_models.bat`: Batch converts all architectures into all quantizations.
-- `tools/golden_test/test_weight_fidelity.py`: Validates GGUF weight integrity against original PyTorch tensors.
+- `tools-py/fireredvad_convert_all_models.bat`: Batch converts all architectures into all quantizations and bootstraps its isolated Python environment.
+
 ## License
 
 This project is available under the

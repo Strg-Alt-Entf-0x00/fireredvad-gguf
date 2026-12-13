@@ -327,14 +327,14 @@ def main():
     parser.add_argument(
         '--input-dir',
         type=Path,
-        default=Path(__file__).resolve().parents[2] / 'models' / 'py',
+        default=Path(__file__).resolve().parents[2] / '.models' / 'py',
         help='PTH models directory'
     )
     
     parser.add_argument(
         '--output-dir',
         type=Path,
-        default=Path(__file__).resolve().parents[2] / 'models' / 'gguf',
+        default=Path(__file__).resolve().parents[2] / '.models' / 'gguf',
         help='GGUF output directory'
     )
     
