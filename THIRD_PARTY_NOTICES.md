@@ -13,8 +13,9 @@ source tree under `share/licenses/firered-vad/GGML`.
 
 ## FireRedVAD model
 
-When `.models/gguf/firered-vad-fp32.gguf` is present, CMake installs that
-pre-converted model with the library. It is based on FireRedTeam/FireRedVAD,
+When the optional pre-converted FireRedVAD GGUF model is included in an
+installation, CMake installs it with the library. It is based on
+FireRedTeam/FireRedVAD,
 whose upstream source repository is licensed under Apache License 2.0:
 <https://github.com/FireRedTeam/FireRedVAD>. The complete Apache-2.0 license
 text is installed with the model under `share/licenses/firered-vad`.
