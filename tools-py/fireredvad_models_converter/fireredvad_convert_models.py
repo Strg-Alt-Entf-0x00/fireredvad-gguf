@@ -4,9 +4,9 @@ FireRed-VAD Model Converter v3
 Complete PyTorch to GGUF converter with all quantizations: FP32, INT16, INT8, INT8-ch
 
 Usage:
-    python models_converter_v3.py --input vad --quant fp32
-    python models_converter_v3.py --input vad --quant all
-    python models_converter_v3.py --all --quant all
+    python fireredvad_convert_models.py --input vad --quant fp32
+    python fireredvad_convert_models.py --input vad --quant all
+    python fireredvad_convert_models.py --all --quant all
 """
 
 import argparse

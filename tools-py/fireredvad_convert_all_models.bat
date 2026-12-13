@@ -3,7 +3,7 @@ setlocal
 set "PROJECT_ROOT=%~dp0.."
 for %%I in ("%PROJECT_ROOT%") do set "PROJECT_ROOT=%%~fI"
 set "PYTHONPYCACHEPREFIX=%PROJECT_ROOT%\.pycache"
-set "CONVERTER_DIR=%PROJECT_ROOT%\tools-py\models_converter"
+set "CONVERTER_DIR=%PROJECT_ROOT%\tools-py\fireredvad_models_converter"
 set "PYTHON_SCRIPT=%CONVERTER_DIR%\fireredvad_convert_models.py"
 set "VENV_DIR=%CONVERTER_DIR%\.venv"
 set "PYTHON=%VENV_DIR%\Scripts\python.exe"

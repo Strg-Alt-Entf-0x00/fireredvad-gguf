@@ -3,7 +3,7 @@ setlocal
 set "PROJECT_ROOT=%~dp0.."
 for %%I in ("%PROJECT_ROOT%") do set "PROJECT_ROOT=%%~fI"
 set "PYTHONPYCACHEPREFIX=%PROJECT_ROOT%\.pycache"
-set "DOWNLOADER_DIR=%PROJECT_ROOT%\tools-py\models_downloader"
+set "DOWNLOADER_DIR=%PROJECT_ROOT%\tools-py\fireredvad_models_downloader"
 set "PYTHON_SCRIPT=%DOWNLOADER_DIR%\fireredvad_download_models_gguf.py"
 set "VENV_DIR=%DOWNLOADER_DIR%\.venv"
 set "PYTHON=%VENV_DIR%\Scripts\python.exe"
