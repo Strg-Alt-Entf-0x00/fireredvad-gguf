@@ -138,6 +138,8 @@ endif()
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/.models/gguf/firered-vad-fp32.gguf")
     install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/.models/gguf/firered-vad-fp32.gguf"
             DESTINATION share/firered-vad/models/gguf)
+    install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/LICENSES/Apache-2.0.txt"
+            DESTINATION share/licenses/firered-vad)
     
     # Copy to build directory for testing
     file(COPY "${CMAKE_CURRENT_SOURCE_DIR}/.models/gguf/firered-vad-fp32.gguf"
@@ -146,7 +148,7 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/.models/gguf/firered-vad-fp32.gguf")
     message(STATUS "FireRed-VAD FP32 model found")
 elseif(CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR)
     message(WARNING "FireRed-VAD FP32 model not found")
-    message(WARNING "  Download from: https://huggingface.co/cstr/firered-vad-GGUF")
+    message(WARNING "  Download from: https://huggingface.co/Strg-Alt-Entf-0x00/FireRedVAD-GGUF")
 endif()
 
 # ============================================================================
@@ -169,8 +171,15 @@ install(FILES
     README.md
     CHANGELOG.md
     LICENSE
+    THIRD_PARTY_NOTICES.md
     DESTINATION share/doc/firered-vad
 )
+
+if(DEFINED ggml_SOURCE_DIR AND EXISTS "${ggml_SOURCE_DIR}/LICENSE")
+    install(FILES "${ggml_SOURCE_DIR}/LICENSE"
+        DESTINATION share/licenses/firered-vad/GGML
+    )
+endif()
 
 # ============================================================================
 # Examples (Optional)

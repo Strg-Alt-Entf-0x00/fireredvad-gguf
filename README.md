@@ -120,6 +120,12 @@ This project is available under the
 contact the project owner through
 [GitHub](https://github.com/Strg-Alt-Entf-0x00).
 
+The root license applies to project-specific contributions. GGML is MIT
+licensed, and the optional FireRedVAD model is based on the upstream
+Apache-2.0-licensed model. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md);
+the applicable full license texts are included when their dependency or model
+asset is included in an installation.
+
 ## Acknowledgments
 
 - **[FireRedTeam/FireRedVAD](https://github.com/FireRedTeam/FireRedVAD)**: The original creators of the DFSMN architecture and PyTorch implementation.
