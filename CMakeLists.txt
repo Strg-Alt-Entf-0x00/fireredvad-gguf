@@ -1,5 +1,10 @@
 cmake_minimum_required(VERSION 3.18)
-project(firered-vad VERSION 0.6.0 LANGUAGES CXX)
+project(firered-vad VERSION 1.1.0 LANGUAGES CXX)
+
+if(CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR AND CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
+    set(CMAKE_INSTALL_PREFIX "${CMAKE_CURRENT_SOURCE_DIR}/.dist/install"
+        CACHE PATH "Installation directory" FORCE)
+endif()
 
 # ============================================================================
 # Project Configuration
@@ -12,8 +17,12 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 # Options
 option(firered_vad_BUILD_TESTS "Build FireRed VAD tests" OFF)
 option(firered_vad_BUILD_EXAMPLES "Build FireRed VAD examples" ON)
-option(firered_vad_USE_CUDA "Enable CUDA support" ON)
+option(firered_vad_USE_CUDA "Enable CUDA support" OFF)
 option(firered_vad_BUILD_SHARED "Build shared library" OFF)
+
+if(firered_vad_USE_CUDA)
+    set(GGML_CUDA ON CACHE BOOL "Enable GGML CUDA support")
+endif()
 
 # ============================================================================
 # Find Dependencies
@@ -127,19 +136,18 @@ endif()
 # ============================================================================
 
 # Install model file with the library (optional)
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/models/gguf/firered-vad-fp32.gguf")
-    install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/models/gguf/firered-vad-fp32.gguf"
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/.models/gguf/firered-vad-fp32.gguf")
+    install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/.models/gguf/firered-vad-fp32.gguf"
             DESTINATION share/firered-vad/models/gguf)
     
     # Copy to build directory for testing
-    file(COPY "${CMAKE_CURRENT_SOURCE_DIR}/models/gguf/firered-vad-fp32.gguf"
+    file(COPY "${CMAKE_CURRENT_SOURCE_DIR}/.models/gguf/firered-vad-fp32.gguf"
          DESTINATION "${CMAKE_BINARY_DIR}/models/gguf")
     
-    message(STATUS "FireRed-VAD model found: models/gguf/firered-vad-fp32.gguf (97.57% F1 Score)")
-elseif(PROJECT_IS_TOP_LEVEL)
-    message(WARNING "FireRed-VAD model not found at models/gguf/firered-vad-fp32.gguf")
+    message(STATUS "FireRed-VAD FP32 model found")
+elseif(CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR)
+    message(WARNING "FireRed-VAD FP32 model not found")
     message(WARNING "  Download from: https://huggingface.co/cstr/firered-vad-GGUF")
-    message(WARNING "  Place at: models/gguf/firered-vad-fp32.gguf")
 endif()
 
 # ============================================================================
@@ -156,6 +164,13 @@ install(TARGETS firered-vad
 install(DIRECTORY include/
     DESTINATION include
     FILES_MATCHING PATTERN "*.h" PATTERN "*.hpp"
+)
+
+install(FILES
+    README.md
+    CHANGELOG.md
+    LICENSE
+    DESTINATION share/doc/firered-vad
 )
 
 # ============================================================================

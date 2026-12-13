@@ -88,6 +88,19 @@ int main() {
 }
 ```
 
+## Build on Windows
+
+The PowerShell build script configures a CPU build by default, compiles the
+library and examples, and installs the outputs locally:
+
+```powershell
+.\build.ps1
+.\build.ps1 -Configuration Debug
+.\build.ps1 -Backend CUDA
+```
+
+CUDA builds require a compatible CUDA toolkit and GPU-enabled GGML toolchain.
+
 ## Tooling & Scripts
 
 The repository includes a suite of professional Python scripts:
