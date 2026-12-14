@@ -65,6 +65,7 @@ endif()
 
 # Alias for consistency
 add_library(FireRed::vad ALIAS firered-vad)
+set_target_properties(firered-vad PROPERTIES EXPORT_NAME vad)
 
 # ============================================================================
 # Include Directories
@@ -84,7 +85,7 @@ target_include_directories(firered-vad
 
 target_link_libraries(firered-vad
     PUBLIC
-        ggml
+        $<BUILD_INTERFACE:ggml>
     PRIVATE
         $<$<BOOL:${firered_vad_USE_CUDA}>:ggml-cuda>
 )
@@ -123,7 +124,7 @@ endif()
 # Platform-specific Settings
 # ============================================================================
 
-if(WIN32)
+if(WIN32 AND TARGET ggml-base AND TARGET ggml-cpu)
     target_compile_definitions(firered-vad PRIVATE
         WIN32_LEAN_AND_MEAN
         NOMINMAX
@@ -156,10 +157,33 @@ endif()
 # ============================================================================
 
 install(TARGETS firered-vad
+    EXPORT firered-vad-targets
     LIBRARY DESTINATION lib
     ARCHIVE DESTINATION lib
     RUNTIME DESTINATION bin
     INCLUDES DESTINATION include
+)
+
+include(CMakePackageConfigHelpers)
+configure_package_config_file(
+    cmake/firered-vad-config.cmake.in
+    "${CMAKE_CURRENT_BINARY_DIR}/firered-vad-config.cmake"
+    INSTALL_DESTINATION lib/cmake/firered-vad
+)
+write_basic_package_version_file(
+    "${CMAKE_CURRENT_BINARY_DIR}/firered-vad-config-version.cmake"
+    VERSION "${PROJECT_VERSION}"
+    COMPATIBILITY SameMajorVersion
+)
+install(EXPORT firered-vad-targets
+    FILE firered-vad-targets.cmake
+    NAMESPACE FireRed::
+    DESTINATION lib/cmake/firered-vad
+)
+install(FILES
+    "${CMAKE_CURRENT_BINARY_DIR}/firered-vad-config.cmake"
+    "${CMAKE_CURRENT_BINARY_DIR}/firered-vad-config-version.cmake"
+    DESTINATION lib/cmake/firered-vad
 )
 
 install(DIRECTORY include/
