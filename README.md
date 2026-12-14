@@ -35,12 +35,17 @@ Torchaudio at runtime.
 
 ### Available Quantizations
 
-| Type | Precision | Memory Savings | Speedup (vs FP32) | Recommendation |
+| Type | Precision | Model File Size (vs FP32) | Runtime Weight Storage | CPU Inference |
 |---|---|---|---|---|
-| **FP32** | 32-bit Float | 1x (Base: ~2.3MB) | 1x | **Recommended for Desktop / Server** (Baseline reference quality, 100% precision) |
-| **INT16** | 16-bit Integer | 2x | ~2x | High precision systems |
-| **INT8-CH** | 8-bit Per-Channel | 4x | ~4x | **Recommended for Edge / Mobile / IoT** (Preserves DFSMN channel variance perfectly) |
-| **INT8** | 8-bit Per-Tensor | 4x | ~4x | Maximum compression, slight accuracy drop |
+| **FP32** | 32-bit Float | 1x (Base: ~2.3MB) | FP32 | Baseline reference quality |
+| **INT16** | 16-bit Integer | ~1/2 | FP32 (dequantized) | No weight-quantization speedup |
+| **INT8-CH** | 8-bit Per-Channel | ~1/4 | FP32 (dequantized) | Smaller model download |
+| **INT8** | 8-bit Per-Tensor | ~1/4 | FP32 (dequantized) | Smaller model download |
+
+INT8 and INT16 tensors are dequantized to FP32 when loaded because the CPU
+inference path does not support matrix multiplication on raw integer tensors.
+The reduced file size therefore does not reduce runtime model memory or
+guarantee faster CPU inference.
 
 ## Scientific Benchmarks
 
@@ -57,6 +62,16 @@ Torchaudio at runtime.
 ## C++ Integration (CMake)
 
 The library is designed for seamless CMake integration.
+
+For an installed package:
+
+```cmake
+find_package(firered-vad CONFIG REQUIRED)
+target_link_libraries(your_app FireRed::vad)
+```
+
+The package config finds the installed GGML dependency and exports the public
+headers, including the native converter API.
 
 ```cmake
 include(FetchContent)
@@ -106,12 +121,19 @@ CUDA builds require a compatible CUDA toolkit and GPU-enabled GGML toolchain.
 
 ## Tooling & Scripts
 
-The repository includes a suite of professional Python scripts:
+The repository includes both a legacy Python exporter and a native C++ GGUF
+converter. The native API and CLI can read the official `model.pth.tar` ZIP
+checkpoint and `cmvn.ark` directly using a bounded, non-executing reader for
+the exact supported PyTorch serialization subset. It does not invoke Python,
+import PyTorch, or execute pickle instructions. Example:
 
-- `tools-py/fireredvad_models_converter/fireredvad_convert_models.py`: Converts original PyTorch `.pth.tar` checkpoints to `gguf`. Handles FSMN filter time-reversal mathematically required for GGML cross-correlation.
+- `fireredvad-convert <model.pth.tar> <cmvn.ark> <output.gguf> <fp32|int16|int8|int8-ch>`
+- The safe text interchange remains available: `fireredvad-convert <manifest.frvad> <output.gguf> <profile>`.
+- See [`docs/converter-interchange.md`](docs/converter-interchange.md) for source-format boundaries, validation, and API usage.
+- `tools-py/fireredvad_models_converter/fireredvad_convert_models.py`: Legacy Python exporter for trusted PyTorch source archives. It performs FSMN lookahead-filter time reversal for GGML cross-correlation.
 - `tools-py/fireredvad_download_models_py.bat`: Fetches the original PyTorch weights.
 - `tools-py/fireredvad_download_models_gguf.bat`: Fetches published GGUF models.
-- `tools-py/fireredvad_convert_all_models.bat`: Batch converts all architectures into all quantizations and bootstraps its isolated Python environment.
+- `tools-py/fireredvad_convert_all_models.bat`: Legacy batch exporter for all architectures and quantizations.
 
 ## License
 

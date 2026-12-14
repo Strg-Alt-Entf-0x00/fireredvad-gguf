@@ -204,6 +204,69 @@ static void set_error(const std::string& msg) {
     std::cerr << "[firered VAD Error] " << msg << std::endl;
 }
 
+static ggml_type get_inference_tensor_type(ggml_type source_type) {
+    switch (source_type) {
+        case GGML_TYPE_I8:
+        case GGML_TYPE_I16:
+            return GGML_TYPE_F32;
+        case GGML_TYPE_F16:
+        case GGML_TYPE_F32:
+            return source_type;
+        default:
+            return GGML_TYPE_COUNT;
+    }
+}
+
+static bool get_quantization_scales(
+    const gguf_context* gguf,
+    const std::string& tensor_name,
+    const ggml_tensor* tensor,
+    std::vector<float>& scales) {
+    const std::string scale_key = "quantization." + tensor_name + ".scale";
+    const std::string scales_key = "quantization." + tensor_name + ".scales";
+    int64_t key_idx = gguf_find_key(gguf, scales_key.c_str());
+
+    if (key_idx >= 0) {
+        if (gguf_get_kv_type(gguf, key_idx) != GGUF_TYPE_ARRAY ||
+            gguf_get_arr_type(gguf, key_idx) != GGUF_TYPE_FLOAT32) {
+            set_error("Invalid quantization scales metadata for tensor: " + tensor_name);
+            return false;
+        }
+
+        const size_t count = gguf_get_arr_n(gguf, key_idx);
+        const float* values = static_cast<const float*>(gguf_get_arr_data(gguf, key_idx));
+        if (count == 0 || values == nullptr) {
+            set_error("Missing quantization scales for tensor: " + tensor_name);
+            return false;
+        }
+        scales.assign(values, values + count);
+    } else {
+        key_idx = gguf_find_key(gguf, scale_key.c_str());
+        if (key_idx < 0 || gguf_get_kv_type(gguf, key_idx) != GGUF_TYPE_FLOAT32) {
+            set_error("Missing quantization scale for tensor: " + tensor_name);
+            return false;
+        }
+        scales.push_back(gguf_get_val_f32(gguf, key_idx));
+    }
+
+    const size_t element_count = static_cast<size_t>(ggml_nelements(tensor));
+    const int output_axis = ggml_n_dims(tensor) - 1;
+    const size_t output_channels = static_cast<size_t>(tensor->ne[output_axis]);
+    if ((scales.size() != 1 && scales.size() != output_channels) ||
+        element_count == 0 || element_count % scales.size() != 0) {
+        set_error("Quantization scale count does not match tensor shape: " + tensor_name);
+        return false;
+    }
+
+    for (float scale : scales) {
+        if (!std::isfinite(scale) || scale <= 0.0f) {
+            set_error("Invalid quantization scale for tensor: " + tensor_name);
+            return false;
+        }
+    }
+    return true;
+}
+
 // Helper: Load GGUF model (full implementation)
 static bool load_gguf_model(fireredVADContext* ctx, const char* model_path) {
     std::cout << "[firered VAD] Loading GGUF model: " << model_path << std::endl;
@@ -276,7 +339,15 @@ static bool load_gguf_model(fireredVADContext* ctx, const char* model_path) {
         const char* tname = gguf_get_tensor_name(ctx->gguf_ctx, i);
         ggml_tensor* tensor = ggml_get_tensor(meta_ctx, tname);
         if (tensor) {
-            total_size += ggml_nbytes(tensor);
+            const ggml_type inference_type = get_inference_tensor_type(tensor->type);
+            if (inference_type == GGML_TYPE_COUNT) {
+                set_error(std::string("Unsupported tensor type in model: ") + tname);
+                ggml_free(meta_ctx);
+                return false;
+            }
+            total_size += inference_type == GGML_TYPE_F32 && tensor->type != GGML_TYPE_F32
+                ? static_cast<size_t>(ggml_nelements(tensor)) * sizeof(float)
+                : ggml_nbytes(tensor);
         }
     }
     
@@ -326,7 +397,19 @@ static bool load_gguf_model(fireredVADContext* ctx, const char* model_path) {
             ne[d] = meta_tensor->ne[d];
         }
         
-        ggml_tensor* tensor = ggml_new_tensor(ctx->ctx_model, meta_tensor->type, n_dims, ne);
+        const ggml_type inference_type = get_inference_tensor_type(meta_tensor->type);
+        if (inference_type == GGML_TYPE_COUNT) {
+            set_error(std::string("Unsupported tensor type in model: ") + tname);
+            ggml_free(meta_ctx);
+            return false;
+        }
+
+        ggml_tensor* tensor = ggml_new_tensor(ctx->ctx_model, inference_type, n_dims, ne);
+        if (!tensor) {
+            set_error(std::string("Failed to create model tensor: ") + tname);
+            ggml_free(meta_ctx);
+            return false;
+        }
         ggml_set_name(tensor, tname);
         
         // Map tensor name to model structure
@@ -410,12 +493,17 @@ static bool load_gguf_model(fireredVADContext* ctx, const char* model_path) {
     std::cout << "[firered VAD] Copying tensor data to backend..." << std::endl;
     for (int64_t i = 0; i < n_tensors; i++) {
         const char* tname = gguf_get_tensor_name(ctx->gguf_ctx, i);
+        ggml_tensor* meta_tensor = ggml_get_tensor(meta_ctx, tname);
         ggml_tensor* tensor = ggml_get_tensor(ctx->ctx_model, tname);
         
-        if (!tensor) continue;
+        if (!meta_tensor || !tensor) {
+            set_error(std::string("Model tensor metadata is missing: ") + tname);
+            ggml_free(meta_ctx);
+            return false;
+        }
         
         size_t tensor_offset = gguf_get_tensor_offset(ctx->gguf_ctx, i);
-        size_t tensor_size = ggml_nbytes(tensor);
+        size_t tensor_size = ggml_nbytes(meta_tensor);
         
         // Seek to tensor data
         file.seekg(data_offset + tensor_offset);
@@ -423,9 +511,31 @@ static bool load_gguf_model(fireredVADContext* ctx, const char* model_path) {
         // Read tensor data into temporary buffer
         std::unique_ptr<char[]> temp_data(new char[tensor_size]);
         file.read(temp_data.get(), tensor_size);
+        if (!file) {
+            set_error(std::string("Failed to read model tensor: ") + tname);
+            ggml_free(meta_ctx);
+            return false;
+        }
         
-        // Copy to backend
-        ggml_backend_tensor_set(tensor, temp_data.get(), 0, tensor_size);
+        if (meta_tensor->type == GGML_TYPE_I8 || meta_tensor->type == GGML_TYPE_I16) {
+            std::vector<float> dequantized(static_cast<size_t>(ggml_nelements(meta_tensor)));
+            std::vector<float> scales;
+            if (!get_quantization_scales(ctx->gguf_ctx, tname, meta_tensor, scales)) {
+                ggml_free(meta_ctx);
+                return false;
+            }
+
+            const size_t values_per_scale = dequantized.size() / scales.size();
+            for (size_t j = 0; j < dequantized.size(); ++j) {
+                const float quantized = meta_tensor->type == GGML_TYPE_I8
+                    ? static_cast<float>(reinterpret_cast<const int8_t*>(temp_data.get())[j])
+                    : static_cast<float>(reinterpret_cast<const int16_t*>(temp_data.get())[j]);
+                dequantized[j] = quantized * scales[j / values_per_scale];
+            }
+            ggml_backend_tensor_set(tensor, dequantized.data(), 0, dequantized.size() * sizeof(float));
+        } else {
+            ggml_backend_tensor_set(tensor, temp_data.get(), 0, tensor_size);
+        }
     }
     
     file.close();

@@ -18,6 +18,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 option(firered_vad_BUILD_EXAMPLES "Build FireRed VAD examples" ON)
 option(firered_vad_USE_CUDA "Enable CUDA support" OFF)
 option(firered_vad_BUILD_SHARED "Build shared library" OFF)
+option(firered_vad_BUILD_CONVERTER "Build the native GGUF converter API and CLI" ON)
 
 if(firered_vad_USE_CUDA)
     set(GGML_CUDA ON CACHE BOOL "Enable GGML CUDA support")
@@ -46,6 +47,7 @@ set(firered_vad_SOURCES
     src/firered_vad.cpp
     src/firered_fbank.cpp
     src/firered_postprocess.cpp
+    src/converter/firered_vad_converter.cpp
 )
 
 set(firered_vad_HEADERS
@@ -196,6 +198,7 @@ install(FILES
     CHANGELOG.md
     LICENSE
     THIRD_PARTY_NOTICES.md
+    docs/converter-interchange.md
     DESTINATION share/doc/firered-vad
 )
 
@@ -211,6 +214,77 @@ endif()
 
 if(firered_vad_BUILD_EXAMPLES)
     add_subdirectory(examples)
+endif()
+
+if(firered_vad_BUILD_CONVERTER)
+    add_executable(fireredvad-convert tools/fireredvad-convert.cpp)
+    target_link_libraries(fireredvad-convert PRIVATE FireRed::vad)
+    target_compile_features(fireredvad-convert PRIVATE cxx_std_20)
+    if(WIN32 AND TARGET ggml-base AND TARGET ggml-cpu)
+        add_custom_command(TARGET fireredvad-convert POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                $<TARGET_FILE:ggml-base> $<TARGET_FILE:ggml-cpu> $<TARGET_FILE:ggml>
+                $<TARGET_FILE_DIR:fireredvad-convert>
+            COMMAND_EXPAND_LISTS
+        )
+    endif()
+    install(TARGETS fireredvad-convert RUNTIME DESTINATION bin)
+endif()
+
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(firered-vad-converter-test tests/test_converter.cpp)
+    target_link_libraries(firered-vad-converter-test PRIVATE FireRed::vad)
+    target_compile_features(firered-vad-converter-test PRIVATE cxx_std_20)
+    if(WIN32)
+        add_custom_command(TARGET firered-vad-converter-test POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                $<TARGET_FILE:ggml-base> $<TARGET_FILE:ggml-cpu> $<TARGET_FILE:ggml>
+                $<TARGET_FILE_DIR:firered-vad-converter-test>
+            COMMAND_EXPAND_LISTS
+        )
+    endif()
+    add_test(NAME firered-vad-converter
+        COMMAND firered-vad-converter-test "${CMAKE_CURRENT_BINARY_DIR}/converter-test")
+
+    set(FIRERED_SOURCE_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/.models/py")
+    set(FIRERED_REFERENCE_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/.models/gguf")
+    set(FIRERED_SOURCE_MODELS_AVAILABLE TRUE)
+    foreach(mode IN ITEMS vad stream-vad aed)
+        if(NOT EXISTS "${FIRERED_SOURCE_ROOT}/${mode}/model.pth.tar" OR
+           NOT EXISTS "${FIRERED_SOURCE_ROOT}/${mode}/cmvn.ark")
+            set(FIRERED_SOURCE_MODELS_AVAILABLE FALSE)
+        endif()
+    endforeach()
+    foreach(name IN ITEMS
+        firered-vad firered-stream-vad firered-aed)
+        foreach(profile IN ITEMS fp32 int16 int8 int8-ch)
+            if(NOT EXISTS "${FIRERED_REFERENCE_ROOT}/${name}-${profile}.gguf")
+                set(FIRERED_SOURCE_MODELS_AVAILABLE FALSE)
+            endif()
+        endforeach()
+    endforeach()
+    if(FIRERED_SOURCE_MODELS_AVAILABLE)
+        add_executable(firered-vad-original-checkpoint-test
+            tests/test_original_checkpoint.cpp)
+        target_link_libraries(
+            firered-vad-original-checkpoint-test PRIVATE FireRed::vad)
+        target_compile_features(
+            firered-vad-original-checkpoint-test PRIVATE cxx_std_20)
+        if(WIN32)
+            add_custom_command(TARGET firered-vad-original-checkpoint-test POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                    $<TARGET_FILE:ggml-base> $<TARGET_FILE:ggml-cpu> $<TARGET_FILE:ggml>
+                    $<TARGET_FILE_DIR:firered-vad-original-checkpoint-test>
+                COMMAND_EXPAND_LISTS
+            )
+        endif()
+        add_test(NAME firered-vad-original-checkpoint
+            COMMAND firered-vad-original-checkpoint-test
+                "${FIRERED_SOURCE_ROOT}"
+                "${FIRERED_REFERENCE_ROOT}"
+                "${CMAKE_CURRENT_BINARY_DIR}/original-checkpoint-test")
+    endif()
 endif()
 
 # ============================================================================
