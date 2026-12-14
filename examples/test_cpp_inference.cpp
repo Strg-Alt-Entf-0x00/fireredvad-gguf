@@ -58,6 +58,27 @@ int main(int argc, char** argv) {
     const int duration_sec = 1;
     const int n_samples = sample_rate * duration_sec;
     
+    std::cout << "  Checking a 100 ms streaming block...\n";
+    std::vector<float> short_silence(sample_rate / 10, 0.0f);
+    std::vector<float> short_frame_probs;
+    if (!firered_vad_detect_frames(ctx, short_silence.data(),
+                                   static_cast<int>(short_silence.size()),
+                                   sample_rate, short_frame_probs) ||
+        short_frame_probs.empty()) {
+        std::cerr << "✗ Short-block inference failed!\n";
+        firered_vad_free(ctx);
+        return 1;
+    }
+    for (float probability : short_frame_probs) {
+        if (!std::isfinite(probability) || probability < 0.0f || probability > 1.0f) {
+            std::cerr << "✗ Short-block inference returned an invalid probability!\n";
+            firered_vad_free(ctx);
+            return 1;
+        }
+    }
+    std::cout << "  Short-block frames: " << short_frame_probs.size() << "\n";
+    firered_vad_reset_cache(ctx);
+
     std::vector<float> noise(n_samples);
     for (int i = 0; i < n_samples; i++) {
         noise[i] = (rand() / float(RAND_MAX)) * 2.0f - 1.0f;  // [-1, 1]
