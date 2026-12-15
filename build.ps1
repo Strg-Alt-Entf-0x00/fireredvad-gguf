@@ -9,14 +9,9 @@ param(
 $ErrorActionPreference = 'Stop'
 $repoRoot = $PSScriptRoot
 $logDirectory = Join-Path $repoRoot '.logs'
-$buildName = if ($Backend -eq 'CUDA') {
-    'cuda-' + $Configuration
-}
-else {
-    $Configuration
-}
-$buildDirectory = Join-Path (Join-Path $repoRoot '.builds') $buildName
-$installDirectory = Join-Path (Join-Path $repoRoot '.dist') 'install'
+$buildProfile = if ($Backend -eq 'CUDA') { 'CUDA' } else { 'CPU' }
+$buildDirectory = Join-Path (Join-Path $repoRoot '.builds') (Join-Path $buildProfile $Configuration)
+$installDirectory = Join-Path (Join-Path $repoRoot '.dist') (Join-Path $buildProfile $Configuration)
 
 try {
     $null = New-Item -ItemType Directory -Path $logDirectory -Force -ErrorAction Stop
