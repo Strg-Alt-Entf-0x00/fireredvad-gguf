@@ -18,7 +18,7 @@
 #include <comdef.h>
 #pragma comment(lib, "ole32.lib")
 
-#include "firered-vad/firered_vad.h"
+#include "fireredvad/firered_vad.h"
 
 namespace {
 
@@ -78,7 +78,7 @@ int main(int argc, char** argv) {
     }
     std::string model_path = argv[1];
 
-    firered::fireredVADContext* ctx = firered::firered_vad_init(model_path.c_str(), nullptr);
+    fireredvad::fireredVADContext* ctx = fireredvad::firered_vad_init(model_path.c_str(), nullptr);
     if (!ctx) {
         std::cerr << "Failed to load model: " << model_path << "\n";
         return 1;
@@ -173,7 +173,7 @@ int main(int argc, char** argv) {
             for (float s : mono16k) sum_sq += s * s;
             float rms = std::sqrt(sum_sq / mono16k.size());
 
-            float prob = firered::firered_vad_detect(ctx, mono16k.data(), static_cast<int>(mono16k.size()), 16000);
+            float prob =             fireredvad::firered_vad_detect(ctx, mono16k.data(), static_cast<int>(mono16k.size()), 16000);
             printBar(prob, rms);
         }
     }
@@ -184,7 +184,7 @@ int main(int argc, char** argv) {
     capture->Release();
     client->Release();
     CoTaskMemFree(fmt);
-    firered::firered_vad_free(ctx);
+    fireredvad::firered_vad_free(ctx);
 
     return 0;
 }

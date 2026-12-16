@@ -3,7 +3,7 @@
 #include <filesystem>
 #include <string>
 
-namespace firered {
+namespace fireredvad {
 
 /// Supported model profiles emitted by the native converter.
 enum class fireredVADQuantization {
@@ -15,8 +15,8 @@ enum class fireredVADQuantization {
 
 /// Converts a safe FireRedVAD interchange manifest into a runtime-compatible GGUF.
 ///
-/// The interchange format is documented in docs/converter-interchange.md. It
-/// contains little-endian float32 tensor files and never reads PyTorch archives.
+/// The interchange format is documented in the repository README. It contains
+/// little-endian float32 tensor files and never reads PyTorch archives.
 /// On failure, returns false and optionally stores a diagnostic in error.
 bool convert_firered_vad(
     const std::filesystem::path& manifest_path,
@@ -34,4 +34,6 @@ bool convert_firered_vad_checkpoint(
     fireredVADQuantization quantization,
     std::string* error = nullptr);
 
-} // namespace firered
+} // namespace fireredvad
+
+namespace firered = fireredvad;

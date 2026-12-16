@@ -1,4 +1,4 @@
-#include "firered-vad/converter.h"
+#include "fireredvad/converter.h"
 
 #include "pytorch_checkpoint.hpp"
 #include "ggml.h"
@@ -21,7 +21,7 @@
 #include <system_error>
 #include <vector>
 
-namespace firered {
+namespace fireredvad {
 namespace {
 
 std::atomic<std::uint64_t> temporary_file_counter{0};
@@ -625,4 +625,4 @@ bool convert_firered_vad_checkpoint(
     }
 }
 
-} // namespace firered
+} // namespace fireredvad

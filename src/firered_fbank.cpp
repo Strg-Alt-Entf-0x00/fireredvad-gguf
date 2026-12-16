@@ -3,13 +3,15 @@
 
 #include "firered_fbank.h"
 #include <algorithm>
+#include <cstdlib>
 #include <iostream>
+#include <thread>
 
 #ifndef M_PI
 #define M_PI 3.14159265358979323846
 #endif
 
-namespace firered {
+namespace fireredvad {
 
 FbankExtractor::FbankExtractor(const FbankConfig& config) 
     : config_(config) {
@@ -21,58 +23,50 @@ FbankExtractor::~FbankExtractor() {
 }
 
 float FbankExtractor::HzToMel(float hz) noexcept {
-    // Convert Hz to Mel scale: mel = 2595 * log10(1 + hz/700)
-    return 2595.0f * std::log10(1.0f + hz / 700.0f);
+    return 1127.0f * std::log(1.0f + hz / 700.0f);
 }
 
 float FbankExtractor::MelToHz(float mel) noexcept {
-    // Convert Mel scale to Hz: hz = 700 * (10^(mel/2595) - 1)
-    return 700.0f * (std::pow(10.0f, mel / 2595.0f) - 1.0f);
+    return 700.0f * (std::exp(mel / 1127.0f) - 1.0f);
 }
 
 void FbankExtractor::InitMelBanks() {
-    // Initialize mel filterbanks (triangular filters)
     mel_banks_.resize(config_.num_mel_bins);
-    
-    // Convert frequency range to mel scale
-    float mel_low = HzToMel(config_.low_freq);
-    float mel_high = HzToMel(config_.high_freq);
-    float mel_step = (mel_high - mel_low) / (config_.num_mel_bins + 1);
-    
-    // Create mel filterbank center frequencies
-    std::vector<float> mel_centers(config_.num_mel_bins + 2);
-    for (int i = 0; i < config_.num_mel_bins + 2; i++) {
-        mel_centers[i] = mel_low + i * mel_step;
-    }
-    
-    // Re-implement Kaldi's exact mel bank computation
-    // No integer truncation for bin centers!
-    mel_low = HzToMel(20.0f);
-    float mel_high_exact = HzToMel(config_.sample_rate / 2.0f);
-    float mel_delta = (mel_high_exact - mel_low) / (config_.num_mel_bins + 1);
-    
+    mel_bank_starts_.resize(config_.num_mel_bins);
+    mel_bank_ends_.resize(config_.num_mel_bins);
+    const float mel_low = HzToMel(config_.low_freq);
+    const float high_frequency = config_.high_freq > 0.0f
+        ? config_.high_freq
+        : config_.sample_rate / 2.0f;
+    const float mel_high = HzToMel(high_frequency);
+    const float mel_delta = (mel_high - mel_low) / (config_.num_mel_bins + 1);
     float fft_bin_width = static_cast<float>(config_.sample_rate) / config_.num_fft_bins;
     int num_fft_bins_half = config_.num_fft_bins / 2 + 1;
-    
+
     for (int i = 0; i < config_.num_mel_bins; i++) {
         mel_banks_[i].resize(num_fft_bins_half, 0.0f);
-        
+        int first_active_bin = num_fft_bins_half;
+        int last_active_bin = 0;
         float left_mel = mel_low + i * mel_delta;
         float center_mel = mel_low + (i + 1) * mel_delta;
         float right_mel = mel_low + (i + 2) * mel_delta;
-        
+
         for (int j = 0; j < num_fft_bins_half; j++) {
             float freq = j * fft_bin_width;
             float mel = HzToMel(freq);
-            
             float up_slope = (mel - left_mel) / (center_mel - left_mel);
             float down_slope = (right_mel - mel) / (right_mel - center_mel);
-            
             float weight = std::max(0.0f, std::min(up_slope, down_slope));
             mel_banks_[i][j] = weight;
+            if (weight > 0.0f) {
+                first_active_bin = std::min(first_active_bin, j);
+                last_active_bin = j + 1;
+            }
         }
+        mel_bank_starts_[i] = first_active_bin;
+        mel_bank_ends_[i] = last_active_bin;
     }
-    
+
     // Precompute FFT Twiddle Factors for Radix-2 Cooley-Tukey
     int num_fft_bins = config_.num_fft_bins;
     if ((num_fft_bins & (num_fft_bins - 1)) == 0 && num_fft_bins > 0) { // Is power of 2
@@ -95,15 +89,13 @@ void FbankExtractor::InitMelBanks() {
 }
 
 void FbankExtractor::InitWindow() {
-    // Initialize Hamming window
     int frame_length = (config_.frame_length_ms * config_.sample_rate) / 1000;
     window_.resize(frame_length);
-    
+
     for (int i = 0; i < frame_length; i++) {
-        // Hamming window: 0.54 - 0.46 * cos(2*pi*n/(N-1))
-        window_[i] = 0.54f - 0.46f * std::cos(
-            static_cast<float>(2.0 * M_PI * i / (frame_length - 1))
-        );
+        const float hanning = 0.5f - 0.5f * std::cos(
+            static_cast<float>(2.0 * M_PI * i / (frame_length - 1)));
+        window_[i] = std::pow(hanning, 0.85f);
     }
 }
 
@@ -117,7 +109,9 @@ void FbankExtractor::ComputeFFT(
     const float* frame, 
     int frame_length,
     float* power_spectrum, 
-    int fft_bins
+    int fft_bins,
+    std::vector<float>& real,
+    std::vector<float>& imag
 ) {
     // Fast O(N log N) Radix-2 Cooley-Tukey FFT implementation
     // fft_bins must be a power of 2 (e.g., 512)
@@ -127,20 +121,19 @@ void FbankExtractor::ComputeFFT(
         // Fallback to slow DFT if not power of 2 (should not happen with default config)
         int num_bins = fft_bins / 2 + 1;
         for (int k = 0; k < num_bins; k++) {
-            float real = 0.0f, imag = 0.0f;
+            float real_part = 0.0f, imag_part = 0.0f;
             for (int n = 0; n < frame_length; n++) {
                 float angle = static_cast<float>(-2.0 * M_PI * k * n / fft_bins);
-                real += frame[n] * std::cos(angle);
-                imag += frame[n] * std::sin(angle);
+                real_part += frame[n] * std::cos(angle);
+                imag_part += frame[n] * std::sin(angle);
             }
-            power_spectrum[k] = real * real + imag * imag;
+            power_spectrum[k] = real_part * real_part + imag_part * imag_part;
         }
         return;
     }
 
-    // Allocate complex arrays
-    std::vector<float> real(fft_bins, 0.0f);
-    std::vector<float> imag(fft_bins, 0.0f);
+    std::fill(real.begin(), real.end(), 0.0f);
+    std::fill(imag.begin(), imag.end(), 0.0f);
     
     // Copy input frame (with zero padding)
     for (int i = 0; i < std::min(frame_length, fft_bins); i++) {
@@ -202,7 +195,7 @@ void FbankExtractor::ApplyMelBanks(
     for (int i = 0; i < config_.num_mel_bins; i++) {
         float sum = 0.0f;
         
-        for (size_t j = 0; j < mel_banks_[i].size(); j++) {
+        for (int j = mel_bank_starts_[i]; j < mel_bank_ends_[i]; j++) {
             sum += power_spectrum[j] * mel_banks_[i][j];
         }
         
@@ -241,78 +234,96 @@ std::vector<float> FbankExtractor::ExtractFeatures(
     
     // Flat vector: num_frames * num_mel_bins
     features.resize(num_frames * config_.num_mel_bins, 0.0f);
-    
-    // Temporary buffers
-    std::vector<float> frame_buffer(frame_length);
-    std::vector<float> power_spectrum(config_.num_fft_bins / 2 + 1);
-    
-    float max_ps = 0.0f;
-    
-    for (int f = 0; f < num_frames; f++) {
-        int start_sample = f * frame_shift;
-        
-        // Kaldi Fbank exact preprocessing pipeline
-        // 1. Copy frame and scale by 32768 (torchaudio.compliance.kaldi.fbank implicitly scales [-1, 1] inputs to 16-bit PCM range)
-        for (int i = 0; i < frame_length; i++) {
-            if (start_sample + i < num_samples) {
-                frame_buffer[i] = samples[start_sample + i] * 32768.0f;
-            } else {
-                frame_buffer[i] = 0.0f;
-            }
-        }
-        
-        // 2. Dither (default 0.0 in firered)
-        if (config_.dither > 0.0f) {
+
+    struct Scratch {
+        std::vector<float> frame;
+        std::vector<float> power_spectrum;
+        std::vector<float> fft_real;
+        std::vector<float> fft_imag;
+    };
+
+    const int thread_count = config_.dither == 0.0f
+        ? std::max(1, std::min(config_.num_threads, num_frames))
+        : 1;
+    std::vector<Scratch> scratch(thread_count);
+    for (Scratch& buffers : scratch) {
+        buffers.frame.resize(frame_length);
+        buffers.power_spectrum.resize(config_.num_fft_bins / 2 + 1);
+        buffers.fft_real.resize(config_.num_fft_bins);
+        buffers.fft_imag.resize(config_.num_fft_bins);
+    }
+
+    auto process_frames = [&](int first, int last, Scratch& buffers) {
+        for (int f = first; f < last; ++f) {
+            const int start_sample = f * frame_shift;
+
             for (int i = 0; i < frame_length; i++) {
-                frame_buffer[i] += config_.dither * ((rand() / float(RAND_MAX)) * 2.0f - 1.0f);
+                if (start_sample + i < num_samples) {
+                    buffers.frame[i] = samples[start_sample + i] * 32768.0f;
+                } else {
+                    buffers.frame[i] = 0.0f;
+                }
             }
-        }
-        
-        // 3. Remove DC offset (subtract mean)
-        float mean = 0.0f;
-        int valid_samples = std::min(frame_length, num_samples - start_sample);
-        if (valid_samples > 0) {
-            for (int i = 0; i < valid_samples; i++) {
-                mean += frame_buffer[i];
+
+            if (config_.dither > 0.0f) {
+                for (int i = 0; i < frame_length; i++) {
+                    buffers.frame[i] +=
+                        config_.dither * ((std::rand() / float(RAND_MAX)) * 2.0f - 1.0f);
+                }
             }
-            mean /= valid_samples;
-            for (int i = 0; i < frame_length; i++) {
-                if (i < valid_samples) frame_buffer[i] -= mean;
+
+            float mean = 0.0f;
+            const int valid_samples = std::min(frame_length, num_samples - start_sample);
+            if (valid_samples > 0) {
+                for (int i = 0; i < valid_samples; i++) {
+                    mean += buffers.frame[i];
+                }
+                mean /= valid_samples;
+                for (int i = 0; i < valid_samples; i++) {
+                    buffers.frame[i] -= mean;
+                }
             }
+
+            constexpr float preemphasis = 0.97f;
+            for (int i = frame_length - 1; i > 0; i--) {
+                buffers.frame[i] -= preemphasis * buffers.frame[i - 1];
+            }
+            buffers.frame[0] -= preemphasis * buffers.frame[0];
+
+            ApplyWindow(buffers.frame.data(), frame_length);
+            ComputeFFT(
+                buffers.frame.data(),
+                frame_length,
+                buffers.power_spectrum.data(),
+                config_.num_fft_bins,
+                buffers.fft_real,
+                buffers.fft_imag);
+
+            float* frame_features =
+                features.data() + static_cast<std::size_t>(f) * config_.num_mel_bins;
+            ApplyMelBanks(buffers.power_spectrum.data(), frame_features);
         }
-        
-        // 4. Preemphasis (default 0.97)
-        float preemph = 0.97f;
-        if (start_sample > 0) {
-            // Need the raw sample from before this frame, scaled and dithered?
-            // Kaldi applies preemphasis AFTER dc offset. The "previous sample" in Kaldi is the 
-            // PREVIOUS sample in the CURRENT windowed frame! Kaldi preemphasis is applied per-frame.
-            // So y[0] = x[0] - 0.97 * 0.0 (or preemph_coeff * 0)
-            // Wait, Kaldi uses x[i-1]. For i=0, it uses x[-1]? Actually Kaldi uses 0 for the first sample in the frame.
+    };
+
+    if (thread_count == 1) {
+        process_frames(0, num_frames, scratch[0]);
+    } else {
+        std::vector<std::jthread> workers;
+        workers.reserve(thread_count - 1);
+        for (int thread = 1; thread < thread_count; ++thread) {
+            const int first = num_frames * thread / thread_count;
+            const int last = num_frames * (thread + 1) / thread_count;
+            workers.emplace_back([&, thread, first, last] {
+                process_frames(first, last, scratch[thread]);
+            });
         }
-        // Apply preemphasis backwards to avoid needing an extra buffer
-        for (int i = frame_length - 1; i > 0; i--) {
-            frame_buffer[i] = frame_buffer[i] - preemph * frame_buffer[i - 1];
-        }
-        frame_buffer[0] = frame_buffer[0] - preemph * frame_buffer[0]; // Kaldi does this! Wait, Kaldi uses x[0] - preemph * x[0] ? No, Kaldi uses x[0] - preemph * x[-1]. If x[-1] isn't available, some implementations use x[0] - preemph * x[0]. Let's just use x[0] for simplicity.
-        
-        // Apply window
-        ApplyWindow(frame_buffer.data(), frame_length);
-        
-        // Compute power spectrum via FFT
-        ComputeFFT(frame_buffer.data(), frame_length, 
-                   power_spectrum.data(), config_.num_fft_bins);
-                   
-        // Apply mel filterbanks
-        float* frame_features_ptr = features.data() + (f * config_.num_mel_bins);
-        ApplyMelBanks(power_spectrum.data(), frame_features_ptr);
-        
-        for (int k = 0; k < config_.num_fft_bins / 2 + 1; k++) {
-            if (power_spectrum[k] > max_ps) max_ps = power_spectrum[k];
+        process_frames(0, num_frames / thread_count, scratch[0]);
+        for (std::jthread& worker : workers) {
+            worker.join();
         }
     }
     
     return features;
 }
 
-} // namespace firered
+} // namespace fireredvad

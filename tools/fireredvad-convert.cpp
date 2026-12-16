@@ -1,4 +1,4 @@
-#include "firered-vad/converter.h"
+#include "fireredvad/converter.h"
 
 #include <iostream>
 #include <string>
@@ -18,20 +18,20 @@ int main(int argc, char** argv) {
         return 2;
     }
     const std::string profile = argv[argc - 1];
-    firered::fireredVADQuantization quantization;
-    if (profile == "fp32") quantization = firered::fireredVADQuantization::FP32;
-    else if (profile == "int16") quantization = firered::fireredVADQuantization::INT16;
-    else if (profile == "int8") quantization = firered::fireredVADQuantization::INT8;
-    else if (profile == "int8-ch") quantization = firered::fireredVADQuantization::INT8Channel;
+    fireredvad::fireredVADQuantization quantization;
+    if (profile == "fp32") quantization = fireredvad::fireredVADQuantization::FP32;
+    else if (profile == "int16") quantization = fireredvad::fireredVADQuantization::INT16;
+    else if (profile == "int8") quantization = fireredvad::fireredVADQuantization::INT8;
+    else if (profile == "int8-ch") quantization = fireredvad::fireredVADQuantization::INT8Channel;
     else {
         std::cerr << "Unknown profile: " << profile << '\n';
         return 2;
     }
     std::string error;
     const bool success = argc == 5
-        ? firered::convert_firered_vad_checkpoint(
+        ? fireredvad::convert_firered_vad_checkpoint(
             argv[1], argv[2], argv[3], quantization, &error)
-        : firered::convert_firered_vad(argv[1], argv[2], quantization, &error);
+        : fireredvad::convert_firered_vad(argv[1], argv[2], quantization, &error);
     if (!success) {
         std::cerr << "Conversion failed: " << error << '\n';
         return 1;

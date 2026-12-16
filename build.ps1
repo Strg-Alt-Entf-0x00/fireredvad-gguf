@@ -146,8 +146,8 @@ try {
         '-B', $buildDirectory,
         "-DCMAKE_INSTALL_PREFIX=$installDirectory",
         "-DCMAKE_BUILD_TYPE=$Configuration",
-        '-Dfirered_vad_BUILD_EXAMPLES=ON',
-        "-Dfirered_vad_USE_CUDA=$cuda",
+        '-Dfireredvad_BUILD_EXAMPLES=ON',
+        "-Dfireredvad_USE_CUDA=$cuda",
         "-DGGML_CUDA=$cuda"
     )
 
@@ -162,11 +162,68 @@ try {
     )
 
     $stage = 'install'
+    if (Test-Path -LiteralPath $installDirectory) {
+        Remove-Item -LiteralPath $installDirectory -Recurse -Force -ErrorAction Stop
+    }
     Invoke-LoggedCommand -Executable 'cmake' -Stage 'install' -Arguments @(
         '--install', $buildDirectory,
         '--config', $Configuration,
         '--prefix', $installDirectory
     )
+
+    $stage = 'test'
+    Invoke-LoggedCommand -Executable 'ctest' -Stage 'test' -Arguments @(
+        '--test-dir', $buildDirectory,
+        '-C', $Configuration,
+        '--output-on-failure'
+    )
+
+    $stage = 'package-consumer'
+    $consumerDirectory = Join-Path $repoRoot '.builds\package-consumer'
+    if (Test-Path -LiteralPath $consumerDirectory) {
+        Remove-Item -LiteralPath $consumerDirectory -Recurse -Force -ErrorAction Stop
+    }
+    $consumerPrefix = Join-Path $repoRoot '.dist'
+    Invoke-LoggedCommand -Executable 'cmake' -Stage 'package-consumer' -Arguments @(
+        '-S', (Join-Path $repoRoot 'tests\package-consumer'),
+        '-B', $consumerDirectory,
+        "-DCMAKE_PREFIX_PATH=$installDirectory"
+    )
+    Invoke-LoggedCommand -Executable 'cmake' -Stage 'package-consumer' -Arguments @(
+        '--build', $consumerDirectory,
+        '--config', $Configuration,
+        '--parallel'
+    )
+    $consumerExecutable = Join-Path $consumerDirectory (Join-Path $Configuration 'package-consumer.exe')
+    Invoke-LoggedCommand -Executable $consumerExecutable -Stage 'package-consumer' -Arguments @()
+
+    $stage = 'package'
+    $packageDirectory = Join-Path $repoRoot '.dist\packages'
+    $null = New-Item -ItemType Directory -Path $packageDirectory -Force -ErrorAction Stop
+    $cacheText = Get-Content -LiteralPath (Join-Path $buildDirectory 'CMakeCache.txt') -ErrorAction Stop
+    $versionEntry = $cacheText | Where-Object { $_ -match '^CMAKE_PROJECT_VERSION:STATIC=(.+)$' } | Select-Object -First 1
+    if (-not $versionEntry) {
+        throw 'CMAKE_PROJECT_VERSION was not found in the build cache.'
+    }
+    $projectVersion = ($versionEntry -replace '^CMAKE_PROJECT_VERSION:STATIC=', '').Trim()
+    $packageTimestamp = [DateTimeOffset]::Now.ToString('yyyy-MM-dd_HH-mm-ss')
+    $packageName = "fireredvad-$projectVersion-$buildProfile-$Configuration-$packageTimestamp"
+    Invoke-LoggedCommand -Executable 'cpack' -Stage 'package' -Arguments @(
+        '--config', (Join-Path $buildDirectory 'CPackConfig.cmake'),
+        '-G', 'ZIP',
+        '-C', $Configuration,
+        '-B', $packageDirectory,
+        "-DCPACK_PACKAGE_FILE_NAME=$packageName"
+    )
+    $packagePath = Join-Path $packageDirectory ($packageName + '.zip')
+    if (-not (Test-Path -LiteralPath $packagePath -PathType Leaf)) {
+        throw "CPack package was not created: $packagePath"
+    }
+    $packageHash = Get-FileHash -LiteralPath $packagePath -Algorithm SHA256
+    $checksumPath = Join-Path $packageDirectory ($packageName + '.sha256.txt')
+    Set-Content -LiteralPath $checksumPath -Value ("$($packageHash.Hash.ToLower())  $([System.IO.Path]::GetFileName($packagePath))") -Encoding ASCII
+    Write-BuildLog -Level 'SUCCESS' -Stage 'package' -Message "Release package created: $packagePath"
+    Write-BuildLog -Level 'INFO ' -Stage 'package' -Message "SHA256: $($packageHash.Hash)"
 }
 catch {
     $exitCode = 1

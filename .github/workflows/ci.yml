@@ -8,8 +8,16 @@ on:
 jobs:
   windows-cpu:
     runs-on: windows-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Configure, build, and install
         shell: pwsh
         run: ./build.ps1 -Backend CPU -Configuration Release
+      - name: Upload release package
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fireredvad-windows-cpu-release
+          path: .dist/packages/*.zip
+          if-no-files-found: error

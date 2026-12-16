@@ -8,11 +8,12 @@
 #include <cmath>
 #include <cstring>
 
-namespace firered {
+namespace fireredvad {
 
 // Fbank configuration
 struct FbankConfig {
     int sample_rate = 16000;      // Sample rate (Hz)
+    int num_threads = 1;
     int frame_length_ms = 25;     // Frame length (ms)
     int frame_shift_ms = 10;      // Frame shift (ms)
     int num_mel_bins = 80;        // Number of mel filterbank bins
@@ -44,6 +45,8 @@ public:
 private:
     FbankConfig config_;
     std::vector<std::vector<float>> mel_banks_;  // Mel filterbank matrix
+    std::vector<int> mel_bank_starts_;
+    std::vector<int> mel_bank_ends_;
     std::vector<float> window_;                   // Hamming window
     
     // Precomputed FFT Twiddle Factors
@@ -67,12 +70,13 @@ private:
     
     // Compute FFT (simple DFT for now, can be optimized with FFT library)
     void ComputeFFT(const float* frame, int frame_length, 
-                    float* power_spectrum, int fft_bins);
+                    float* power_spectrum, int fft_bins,
+                    std::vector<float>& real, std::vector<float>& imag);
     
     // Apply mel filterbanks
     void ApplyMelBanks(const float* power_spectrum, float* mel_features);
 };
 
-} // namespace firered
+} // namespace fireredvad
 
 #endif // FIRERED_FBANK_H

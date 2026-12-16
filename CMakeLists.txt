@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.18)
-project(firered-vad VERSION 1.1.0 LANGUAGES CXX)
+project(fireredvad VERSION 1.1.0 LANGUAGES CXX)
 
 if(CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR AND CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
     set(CMAKE_INSTALL_PREFIX "${CMAKE_CURRENT_SOURCE_DIR}/.dist/Release"
@@ -15,12 +15,13 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 # Options
-option(firered_vad_BUILD_EXAMPLES "Build FireRed VAD examples" ON)
-option(firered_vad_USE_CUDA "Enable CUDA support" OFF)
-option(firered_vad_BUILD_SHARED "Build shared library" OFF)
-option(firered_vad_BUILD_CONVERTER "Build the native GGUF converter API and CLI" ON)
+option(fireredvad_BUILD_EXAMPLES "Build FireRedVAD examples" ON)
+option(fireredvad_USE_CUDA "Enable CUDA support" OFF)
+option(fireredvad_BUILD_SHARED "Build shared library" OFF)
+option(fireredvad_BUILD_CONVERTER "Build the native GGUF converter API and CLI" ON)
+option(fireredvad_BUILD_BENCHMARK_TOOLS "Build offline corpus benchmark tools" OFF)
 
-if(firered_vad_USE_CUDA)
+if(fireredvad_USE_CUDA)
     set(GGML_CUDA ON CACHE BOOL "Enable GGML CUDA support")
 endif()
 
@@ -43,15 +44,15 @@ endif()
 # Library Sources
 # ============================================================================
 
-set(firered_vad_SOURCES
+set(fireredvad_SOURCES
     src/firered_vad.cpp
     src/firered_fbank.cpp
     src/firered_postprocess.cpp
     src/converter/firered_vad_converter.cpp
 )
 
-set(firered_vad_HEADERS
-    include/firered-vad/firered_vad.h
+set(fireredvad_HEADERS
+    include/fireredvad/firered_vad.h
     src/firered_fbank.h
 )
 
@@ -59,21 +60,20 @@ set(firered_vad_HEADERS
 # Library Target
 # ============================================================================
 
-if(firered_vad_BUILD_SHARED)
-    add_library(firered-vad SHARED ${firered_vad_SOURCES} ${firered_vad_HEADERS})
+if(fireredvad_BUILD_SHARED)
+    add_library(fireredvad SHARED ${fireredvad_SOURCES} ${fireredvad_HEADERS})
 else()
-    add_library(firered-vad STATIC ${firered_vad_SOURCES} ${firered_vad_HEADERS})
+    add_library(fireredvad STATIC ${fireredvad_SOURCES} ${fireredvad_HEADERS})
 endif()
 
-# Alias for consistency
-add_library(FireRed::vad ALIAS firered-vad)
-set_target_properties(firered-vad PROPERTIES EXPORT_NAME vad)
+add_library(fireredvad::vad ALIAS fireredvad)
+set_target_properties(fireredvad PROPERTIES EXPORT_NAME vad)
 
 # ============================================================================
 # Include Directories
 # ============================================================================
 
-target_include_directories(firered-vad
+target_include_directories(fireredvad
     PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
         $<INSTALL_INTERFACE:include>
@@ -85,21 +85,21 @@ target_include_directories(firered-vad
 # Link Libraries
 # ============================================================================
 
-target_link_libraries(firered-vad
+target_link_libraries(fireredvad
     PUBLIC
         $<BUILD_INTERFACE:ggml>
     PRIVATE
-        $<$<BOOL:${firered_vad_USE_CUDA}>:ggml-cuda>
+        $<$<BOOL:${fireredvad_USE_CUDA}>:ggml-cuda>
 )
 
 # ============================================================================
 # Compiler Settings
 # ============================================================================
 
-target_compile_features(firered-vad PUBLIC cxx_std_20)
+target_compile_features(fireredvad PUBLIC cxx_std_20)
 
 if(MSVC)
-    target_compile_options(firered-vad PRIVATE
+    target_compile_options(fireredvad PRIVATE
         /W4
         /WX-        # Don't treat warnings as errors (for now)
         /permissive-
@@ -108,12 +108,12 @@ if(MSVC)
     )
     
     # Suppress specific warnings
-    target_compile_definitions(firered-vad PRIVATE
+    target_compile_definitions(fireredvad PRIVATE
         _CRT_SECURE_NO_WARNINGS
         _SILENCE_ALL_CXX17_DEPRECATION_WARNINGS
     )
 else()
-    target_compile_options(firered-vad PRIVATE
+    target_compile_options(fireredvad PRIVATE
         -Wall
         -Wextra
         -Wpedantic
@@ -127,10 +127,59 @@ endif()
 # ============================================================================
 
 if(WIN32 AND TARGET ggml-base AND TARGET ggml-cpu)
-    target_compile_definitions(firered-vad PRIVATE
+    target_compile_definitions(fireredvad PRIVATE
         WIN32_LEAN_AND_MEAN
         NOMINMAX
     )
+endif()
+
+set(FIREREDVAD_CUDA_RUNTIME_FILES "")
+if(WIN32 AND fireredvad_USE_CUDA)
+    set(_cuda_bin_paths "")
+    if(DEFINED ENV{CUDA_PATH})
+        list(APPEND _cuda_bin_paths "$ENV{CUDA_PATH}/bin" "$ENV{CUDA_PATH}/bin/x64")
+    endif()
+    if(DEFINED CUDAToolkit_BIN_DIR)
+        list(APPEND _cuda_bin_paths "${CUDAToolkit_BIN_DIR}")
+    endif()
+    foreach(_cuda_bin IN LISTS _cuda_bin_paths)
+        file(GLOB _cuda_runtime_candidates
+            "${_cuda_bin}/cublas64_*.dll"
+            "${_cuda_bin}/cublasLt64_*.dll"
+            "${_cuda_bin}/cudart64_*.dll"
+            "${_cuda_bin}/nvrtc64_*.dll"
+            "${_cuda_bin}/x64/cublas64_*.dll"
+            "${_cuda_bin}/x64/cublasLt64_*.dll"
+            "${_cuda_bin}/x64/cudart64_*.dll"
+        )
+        list(APPEND FIREREDVAD_CUDA_RUNTIME_FILES ${_cuda_runtime_candidates})
+    endforeach()
+    list(REMOVE_DUPLICATES FIREREDVAD_CUDA_RUNTIME_FILES)
+endif()
+
+function(fireredvad_copy_windows_runtime target_name)
+    if(NOT WIN32)
+        return()
+    endif()
+    set(_runtime_files
+        $<TARGET_FILE:ggml-base>
+        $<TARGET_FILE:ggml-cpu>
+        $<TARGET_FILE:ggml>
+    )
+    if(TARGET ggml-cuda)
+        list(APPEND _runtime_files $<TARGET_FILE:ggml-cuda>)
+    endif()
+    add_custom_command(TARGET ${target_name} POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            ${_runtime_files}
+            ${FIREREDVAD_CUDA_RUNTIME_FILES}
+            $<TARGET_FILE_DIR:${target_name}>
+        COMMAND_EXPAND_LISTS
+    )
+endfunction()
+
+if(WIN32 AND FIREREDVAD_CUDA_RUNTIME_FILES)
+    install(FILES ${FIREREDVAD_CUDA_RUNTIME_FILES} DESTINATION bin)
 endif()
 
 # ============================================================================
@@ -140,9 +189,7 @@ endif()
 # Install model file with the library (optional)
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/.models/gguf/firered-vad-fp32.gguf")
     install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/.models/gguf/firered-vad-fp32.gguf"
-            DESTINATION share/firered-vad/models/gguf)
-    install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/LICENSES/Apache-2.0.txt"
-            DESTINATION share/licenses/firered-vad)
+            DESTINATION share/fireredvad/models/gguf)
     
     # Copy to build directory for testing
     file(COPY "${CMAKE_CURRENT_SOURCE_DIR}/.models/gguf/firered-vad-fp32.gguf"
@@ -158,8 +205,8 @@ endif()
 # Installation
 # ============================================================================
 
-install(TARGETS firered-vad
-    EXPORT firered-vad-targets
+install(TARGETS fireredvad
+    EXPORT fireredvad-targets
     LIBRARY DESTINATION lib
     ARCHIVE DESTINATION lib
     RUNTIME DESTINATION bin
@@ -168,24 +215,24 @@ install(TARGETS firered-vad
 
 include(CMakePackageConfigHelpers)
 configure_package_config_file(
-    cmake/firered-vad-config.cmake.in
-    "${CMAKE_CURRENT_BINARY_DIR}/firered-vad-config.cmake"
-    INSTALL_DESTINATION lib/cmake/firered-vad
+    cmake/fireredvad-config.cmake.in
+    "${CMAKE_CURRENT_BINARY_DIR}/fireredvad-config.cmake"
+    INSTALL_DESTINATION lib/cmake/fireredvad
 )
 write_basic_package_version_file(
-    "${CMAKE_CURRENT_BINARY_DIR}/firered-vad-config-version.cmake"
+    "${CMAKE_CURRENT_BINARY_DIR}/fireredvad-config-version.cmake"
     VERSION "${PROJECT_VERSION}"
     COMPATIBILITY SameMajorVersion
 )
-install(EXPORT firered-vad-targets
-    FILE firered-vad-targets.cmake
-    NAMESPACE FireRed::
-    DESTINATION lib/cmake/firered-vad
+install(EXPORT fireredvad-targets
+    FILE fireredvad-targets.cmake
+    NAMESPACE fireredvad::
+    DESTINATION lib/cmake/fireredvad
 )
 install(FILES
-    "${CMAKE_CURRENT_BINARY_DIR}/firered-vad-config.cmake"
-    "${CMAKE_CURRENT_BINARY_DIR}/firered-vad-config-version.cmake"
-    DESTINATION lib/cmake/firered-vad
+    "${CMAKE_CURRENT_BINARY_DIR}/fireredvad-config.cmake"
+    "${CMAKE_CURRENT_BINARY_DIR}/fireredvad-config-version.cmake"
+    DESTINATION lib/cmake/fireredvad
 )
 
 install(DIRECTORY include/
@@ -196,15 +243,17 @@ install(DIRECTORY include/
 install(FILES
     README.md
     CHANGELOG.md
+    DESTINATION share/doc/fireredvad
+)
+install(FILES
     LICENSE
     THIRD_PARTY_NOTICES.md
-    docs/converter-interchange.md
-    DESTINATION share/doc/firered-vad
+    DESTINATION share/licenses/fireredvad
 )
 
 if(DEFINED ggml_SOURCE_DIR AND EXISTS "${ggml_SOURCE_DIR}/LICENSE")
     install(FILES "${ggml_SOURCE_DIR}/LICENSE"
-        DESTINATION share/licenses/firered-vad/GGML
+        DESTINATION share/licenses/fireredvad/GGML
     )
 endif()
 
@@ -212,40 +261,33 @@ endif()
 # Examples (Optional)
 # ============================================================================
 
-if(firered_vad_BUILD_EXAMPLES)
+if(fireredvad_BUILD_EXAMPLES)
     add_subdirectory(examples)
 endif()
 
-if(firered_vad_BUILD_CONVERTER)
+if(fireredvad_BUILD_CONVERTER)
     add_executable(fireredvad-convert tools/fireredvad-convert.cpp)
-    target_link_libraries(fireredvad-convert PRIVATE FireRed::vad)
+    target_link_libraries(fireredvad-convert PRIVATE fireredvad::vad)
     target_compile_features(fireredvad-convert PRIVATE cxx_std_20)
-    if(WIN32 AND TARGET ggml-base AND TARGET ggml-cpu)
-        add_custom_command(TARGET fireredvad-convert POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                $<TARGET_FILE:ggml-base> $<TARGET_FILE:ggml-cpu> $<TARGET_FILE:ggml>
-                $<TARGET_FILE_DIR:fireredvad-convert>
-            COMMAND_EXPAND_LISTS
-        )
-    endif()
+    fireredvad_copy_windows_runtime(fireredvad-convert)
     install(TARGETS fireredvad-convert RUNTIME DESTINATION bin)
+endif()
+
+if(fireredvad_BUILD_BENCHMARK_TOOLS)
+    add_executable(fireredvad-corpus-runner tools/firered-vad-corpus-runner.cpp)
+    target_link_libraries(fireredvad-corpus-runner PRIVATE fireredvad::vad)
+    target_compile_features(fireredvad-corpus-runner PRIVATE cxx_std_20)
+    target_include_directories(fireredvad-corpus-runner PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
 endif()
 
 include(CTest)
 if(BUILD_TESTING)
-    add_executable(firered-vad-converter-test tests/test_converter.cpp)
-    target_link_libraries(firered-vad-converter-test PRIVATE FireRed::vad)
-    target_compile_features(firered-vad-converter-test PRIVATE cxx_std_20)
-    if(WIN32)
-        add_custom_command(TARGET firered-vad-converter-test POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                $<TARGET_FILE:ggml-base> $<TARGET_FILE:ggml-cpu> $<TARGET_FILE:ggml>
-                $<TARGET_FILE_DIR:firered-vad-converter-test>
-            COMMAND_EXPAND_LISTS
-        )
-    endif()
-    add_test(NAME firered-vad-converter
-        COMMAND firered-vad-converter-test "${CMAKE_CURRENT_BINARY_DIR}/converter-test")
+    add_executable(fireredvad-converter-test tests/test_converter.cpp)
+    target_link_libraries(fireredvad-converter-test PRIVATE fireredvad::vad)
+    target_compile_features(fireredvad-converter-test PRIVATE cxx_std_20)
+    fireredvad_copy_windows_runtime(fireredvad-converter-test)
+    add_test(NAME fireredvad-converter
+        COMMAND fireredvad-converter-test "${CMAKE_CURRENT_BINARY_DIR}/converter-test")
 
     set(FIRERED_SOURCE_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/.models/py")
     set(FIRERED_REFERENCE_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/.models/gguf")
@@ -265,22 +307,15 @@ if(BUILD_TESTING)
         endforeach()
     endforeach()
     if(FIRERED_SOURCE_MODELS_AVAILABLE)
-        add_executable(firered-vad-original-checkpoint-test
+        add_executable(fireredvad-original-checkpoint-test
             tests/test_original_checkpoint.cpp)
         target_link_libraries(
-            firered-vad-original-checkpoint-test PRIVATE FireRed::vad)
+            fireredvad-original-checkpoint-test PRIVATE fireredvad::vad)
         target_compile_features(
-            firered-vad-original-checkpoint-test PRIVATE cxx_std_20)
-        if(WIN32)
-            add_custom_command(TARGET firered-vad-original-checkpoint-test POST_BUILD
-                COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                    $<TARGET_FILE:ggml-base> $<TARGET_FILE:ggml-cpu> $<TARGET_FILE:ggml>
-                    $<TARGET_FILE_DIR:firered-vad-original-checkpoint-test>
-                COMMAND_EXPAND_LISTS
-            )
-        endif()
-        add_test(NAME firered-vad-original-checkpoint
-            COMMAND firered-vad-original-checkpoint-test
+            fireredvad-original-checkpoint-test PRIVATE cxx_std_20)
+        fireredvad_copy_windows_runtime(fireredvad-original-checkpoint-test)
+        add_test(NAME fireredvad-original-checkpoint
+            COMMAND fireredvad-original-checkpoint-test
                 "${FIRERED_SOURCE_ROOT}"
                 "${FIRERED_REFERENCE_ROOT}"
                 "${CMAKE_CURRENT_BINARY_DIR}/original-checkpoint-test")
@@ -304,9 +339,27 @@ if(MSVC)
 else()
     message(STATUS "Compiler:       ${CMAKE_CXX_COMPILER_ID}")
 endif()
-message(STATUS "Shared Library: ${firered_vad_BUILD_SHARED}")
-message(STATUS "CUDA Support:   ${firered_vad_USE_CUDA}")
-message(STATUS "Build Examples: ${firered_vad_BUILD_EXAMPLES}")
+message(STATUS "Shared Library: ${fireredvad_BUILD_SHARED}")
+message(STATUS "CUDA Support:   ${fireredvad_USE_CUDA}")
+message(STATUS "Build Examples: ${fireredvad_BUILD_EXAMPLES}")
 message(STATUS "========================================")
 message(STATUS "")
+
+# ============================================================================
+# Release Packaging
+# ============================================================================
+
+set(CPACK_GENERATOR "ZIP")
+set(CPACK_PACKAGE_NAME "fireredvad")
+set(CPACK_PACKAGE_VENDOR "Strg-Alt-Entf-0x00")
+set(CPACK_PACKAGE_CONTACT "https://github.com/Strg-Alt-Entf-0x00/fireredvad-gguf")
+set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "FireRedVAD C++ GGUF inference library")
+set(CPACK_PACKAGE_DESCRIPTION
+    "Native C++ FireRedVAD inference engine, GGUF converter, headers, CMake package, examples, and third-party notices.")
+set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
+set(CPACK_PACKAGE_INSTALL_DIRECTORY "fireredvad-${PROJECT_VERSION}")
+set(CPACK_RESOURCE_FILE_LICENSE "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE")
+set(CPACK_RESOURCE_FILE_README "${CMAKE_CURRENT_SOURCE_DIR}/README.md")
+
+include(CPack)
 

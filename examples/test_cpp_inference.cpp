@@ -1,7 +1,7 @@
 // test_cpp_inference.cpp - Test C++ DFSMN Implementation
 // Simple test program to verify C++ VAD is working
 
-#include "firered-vad/firered_vad.h"
+#include "fireredvad/firered_vad.h"
 #include <iostream>
 #include <vector>
 #include <cstdlib>
@@ -12,7 +12,7 @@
 #define M_PI 3.14159265358979323846
 #endif
 
-using namespace firered;
+using namespace fireredvad;
 
 void print_separator() {
     std::cout << "========================================" << std::endl;

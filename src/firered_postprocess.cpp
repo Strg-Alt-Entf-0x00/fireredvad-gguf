@@ -1,12 +1,12 @@
 // firered_postprocess.cpp - FireRed VAD Post-Processing Implementation
 // Ports the Python VadPostprocessor to C++
 
-#include "firered-vad/firered_vad.h"
+#include "fireredvad/firered_vad.h"
 #include <algorithm>
 #include <deque>
 #include <iostream>
 
-namespace firered {
+namespace fireredvad {
 
 enum class VadState {
     SILENCE = 0,
@@ -240,4 +240,4 @@ std::vector<fireredVADSegment> firered_vad_postprocess(
     return segments;
 }
 
-} // namespace firered
+} // namespace fireredvad

@@ -1,5 +1,5 @@
-#include "firered-vad/converter.h"
-#include "firered-vad/firered_vad.h"
+#include "fireredvad/converter.h"
+#include "fireredvad/firered_vad.h"
 
 #include <array>
 #include <cmath>
@@ -47,8 +47,10 @@ std::vector<float> make_audio() {
 }
 
 bool compare_inference(const fs::path& converted, const fs::path& reference) {
+    firered::fireredVADConfig config;
+    config.n_threads = 1;
     firered::fireredVADContext* actual =
-        firered::firered_vad_init(converted.string().c_str());
+        firered::firered_vad_init(converted.string().c_str(), &config);
     if (!actual) {
         std::cerr << "Runtime rejected native checkpoint output " << converted << ": "
                   << (firered::firered_vad_get_error() ?
@@ -56,7 +58,7 @@ bool compare_inference(const fs::path& converted, const fs::path& reference) {
         return false;
     }
     firered::fireredVADContext* expected =
-        firered::firered_vad_init(reference.string().c_str());
+        firered::firered_vad_init(reference.string().c_str(), &config);
     if (!expected) {
         std::cerr << "Runtime rejected reference output " << reference << ": "
                   << (firered::firered_vad_get_error() ?
@@ -66,34 +68,55 @@ bool compare_inference(const fs::path& converted, const fs::path& reference) {
     }
 
     const std::vector<float> audio = make_audio();
-    std::vector<float> actual_frames;
-    std::vector<float> expected_frames;
-    const bool actual_ok = firered::firered_vad_detect_frames(
-        actual, audio.data(), static_cast<int>(audio.size()), 16000, actual_frames);
-    const bool expected_ok = firered::firered_vad_detect_frames(
-        expected, audio.data(), static_cast<int>(audio.size()), 16000, expected_frames);
+    std::vector<float> longer_audio = audio;
+    longer_audio.insert(longer_audio.end(), audio.begin(), audio.end());
+    const std::array<std::vector<float>, 2> inputs{{audio, longer_audio}};
+    bool matches = true;
+    for (const std::vector<float>& input : inputs) {
+        std::vector<float> actual_frames;
+        std::vector<float> expected_frames;
+        const bool actual_ok = firered::firered_vad_detect_frames(
+            actual, input.data(), static_cast<int>(input.size()), 16000, actual_frames);
+        const bool expected_ok = firered::firered_vad_detect_frames(
+            expected, input.data(), static_cast<int>(input.size()), 16000, expected_frames);
+        if (!actual_ok || !expected_ok || actual_frames.size() != expected_frames.size()) {
+            std::cerr << "Inference result shape differs for " << converted << '\n';
+            matches = false;
+            break;
+        }
+        for (std::size_t index = 0; index < actual_frames.size(); ++index) {
+            if (!std::isfinite(actual_frames[index]) ||
+                std::abs(actual_frames[index] - expected_frames[index]) > 2.0e-5F) {
+                std::cerr << "Native/official converter output differs at frame " << index
+                          << " for " << converted << ": " << actual_frames[index]
+                          << " vs " << expected_frames[index] << '\n';
+                matches = false;
+                break;
+            }
+        }
+        if (!matches) break;
+    }
     firered::firered_vad_free(expected);
     firered::firered_vad_free(actual);
-    if (!actual_ok || !expected_ok || actual_frames.size() != expected_frames.size()) {
-        std::cerr << "Inference result shape differs for " << converted << '\n';
-        return false;
-    }
-    for (std::size_t index = 0; index < actual_frames.size(); ++index) {
-        if (!std::isfinite(actual_frames[index]) ||
-            std::abs(actual_frames[index] - expected_frames[index]) > 2.0e-5F) {
-            std::cerr << "Native/official converter output differs at frame " << index
-                      << " for " << converted << ": " << actual_frames[index]
-                      << " vs " << expected_frames[index] << '\n';
-            return false;
-        }
-    }
-    return true;
+    return matches;
 }
 
 }  // namespace
 
 int main(int argc, char** argv) {
     if (argc != 4) return 2;
+    firered::fireredVADConfig invalid_config;
+    invalid_config.n_threads = 0;
+    firered::fireredVADContext* invalid_context =
+        firered::firered_vad_init("unused.gguf", &invalid_config);
+    const char* invalid_error = firered::firered_vad_get_error();
+    if (invalid_context != nullptr || invalid_error == nullptr ||
+        std::string(invalid_error) != "Thread count must be greater than zero") {
+        if (invalid_context != nullptr) firered::firered_vad_free(invalid_context);
+        std::cerr << "Invalid thread count was not rejected.\n";
+        return 5;
+    }
+
     const fs::path source_root(argv[1]);
     const fs::path reference_root(argv[2]);
     const fs::path output_root(argv[3]);

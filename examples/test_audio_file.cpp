@@ -2,14 +2,14 @@
 // Professional WAV file testing for FireRed-VAD
 // Supports 16-bit PCM WAV format (mono/stereo)
 
-#include "firered-vad/firered_vad.h"
+#include "fireredvad/firered_vad.h"
 #include <iostream>
 #include <vector>
 #include <fstream>
 #include <cstring>
 #include <cstdint>
 
-using namespace firered;
+using namespace fireredvad;
 
 // Professional WAV file reader that handles various WAV formats
 // Supports PCM format with proper chunk parsing

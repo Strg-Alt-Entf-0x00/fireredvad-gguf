@@ -2,7 +2,7 @@
 
 # Basic VAD example
 add_executable(basic_vad basic_vad.cpp)
-target_link_libraries(basic_vad PRIVATE FireRed::vad)
+target_link_libraries(basic_vad PRIVATE fireredvad::vad)
 target_compile_features(basic_vad PRIVATE cxx_std_20)
 install(TARGETS basic_vad RUNTIME DESTINATION bin)
 
@@ -11,7 +11,7 @@ add_executable(test_cpp_inference test_cpp_inference.cpp)
 
 target_link_libraries(test_cpp_inference 
     PRIVATE 
-        FireRed::vad
+        fireredvad::vad
 )
 
 # Set C++20
@@ -34,7 +34,7 @@ add_executable(test_audio_file test_audio_file.cpp)
 
 target_link_libraries(test_audio_file 
     PRIVATE 
-        FireRed::vad
+        fireredvad::vad
 )
 
 target_compile_features(test_audio_file PRIVATE cxx_std_20)
@@ -56,7 +56,7 @@ add_executable(live_mic_test live_mic_test.cpp)
 
 target_link_libraries(live_mic_test 
     PRIVATE 
-        FireRed::vad
+        fireredvad::vad
 )
 
 target_compile_features(live_mic_test PRIVATE cxx_std_20)

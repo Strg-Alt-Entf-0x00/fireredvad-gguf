@@ -1,7 +1,7 @@
 // firered_vad.cpp - firered VAD Implementation
 // State-of-the-Art ML-based Voice Activity Detection
 
-#include "firered-vad/firered_vad.h"
+#include "fireredvad/firered_vad.h"
 #include "firered_fbank.h"
 
 // Include GGML after our header to avoid conflicts
@@ -25,7 +25,7 @@
 #include <vector>
 #include <memory>
 
-namespace firered {
+namespace fireredvad {
 
 // Thread-local error storage
 thread_local static std::string g_last_error;
@@ -55,7 +55,7 @@ struct fireredVADContext {
     int lookahead_order = 20;  // Lookahead filter size (future context, 0 for streaming)
     
     // Feature extraction
-    firered::FbankExtractor* fbank_extractor = nullptr;
+    fireredvad::FbankExtractor* fbank_extractor = nullptr;
     
     // Model tensors (will be loaded from GGUF)
     struct {
@@ -263,6 +263,19 @@ static bool get_quantization_scales(
             set_error("Invalid quantization scale for tensor: " + tensor_name);
             return false;
         }
+    }
+    return true;
+}
+
+static bool restore_lookahead_time_order(
+    std::vector<float>& values,
+    const ggml_tensor* tensor) {
+    const size_t kernel_size = static_cast<size_t>(tensor->ne[0]);
+    if (kernel_size == 0 || values.size() % kernel_size != 0) {
+        return false;
+    }
+    for (size_t offset = 0; offset < values.size(); offset += kernel_size) {
+        std::reverse(values.begin() + offset, values.begin() + offset + kernel_size);
     }
     return true;
 }
@@ -504,6 +517,8 @@ static bool load_gguf_model(fireredVADContext* ctx, const char* model_path) {
         
         size_t tensor_offset = gguf_get_tensor_offset(ctx->gguf_ctx, i);
         size_t tensor_size = ggml_nbytes(meta_tensor);
+        const bool is_lookahead =
+            std::string(tname).find("lookahead") != std::string::npos;
         
         // Seek to tensor data
         file.seekg(data_offset + tensor_offset);
@@ -532,7 +547,42 @@ static bool load_gguf_model(fireredVADContext* ctx, const char* model_path) {
                     : static_cast<float>(reinterpret_cast<const int16_t*>(temp_data.get())[j]);
                 dequantized[j] = quantized * scales[j / values_per_scale];
             }
+            if (is_lookahead && !restore_lookahead_time_order(dequantized, tensor)) {
+                set_error(std::string("Invalid lookahead filter shape: ") + tname);
+                ggml_free(meta_ctx);
+                return false;
+            }
             ggml_backend_tensor_set(tensor, dequantized.data(), 0, dequantized.size() * sizeof(float));
+        } else if (is_lookahead && meta_tensor->type == GGML_TYPE_F16) {
+            std::vector<float> values(static_cast<size_t>(ggml_nelements(meta_tensor)));
+            const auto* half_values = reinterpret_cast<const ggml_fp16_t*>(temp_data.get());
+            for (size_t j = 0; j < values.size(); ++j) {
+                values[j] = ggml_fp16_to_fp32(half_values[j]);
+            }
+            if (!restore_lookahead_time_order(values, tensor)) {
+                set_error(std::string("Invalid lookahead filter shape: ") + tname);
+                ggml_free(meta_ctx);
+                return false;
+            }
+            std::vector<ggml_fp16_t> reordered(values.size());
+            for (size_t j = 0; j < values.size(); ++j) {
+                reordered[j] = ggml_fp32_to_fp16(values[j]);
+            }
+            ggml_backend_tensor_set(tensor, reordered.data(), 0, tensor_size);
+        } else if (is_lookahead) {
+            std::vector<float> values(static_cast<size_t>(ggml_nelements(meta_tensor)));
+            if (tensor_size != values.size() * sizeof(float)) {
+                set_error(std::string("Invalid lookahead filter storage: ") + tname);
+                ggml_free(meta_ctx);
+                return false;
+            }
+            std::memcpy(values.data(), temp_data.get(), tensor_size);
+            if (!restore_lookahead_time_order(values, tensor)) {
+                set_error(std::string("Invalid lookahead filter shape: ") + tname);
+                ggml_free(meta_ctx);
+                return false;
+            }
+            ggml_backend_tensor_set(tensor, values.data(), 0, tensor_size);
         } else {
             ggml_backend_tensor_set(tensor, temp_data.get(), 0, tensor_size);
         }
@@ -576,6 +626,10 @@ static bool load_gguf_model(fireredVADContext* ctx, const char* model_path) {
     
     // Initialize graph allocator
     ctx->allocr = ggml_gallocr_new(ggml_backend_get_default_buffer_type(ctx->backend));
+    if (!ctx->allocr) {
+        set_error("Failed to create graph allocator");
+        return false;
+    }
     
     std::cout << "[firered VAD] Model loaded successfully" << std::endl;
     return true;
@@ -610,6 +664,50 @@ static std::vector<float> preprocess_audio(
     }
     
     return result;
+}
+
+static void compute_fsmn_depthwise_f32(
+    ggml_tensor* dst,
+    const ggml_tensor* shape,
+    const ggml_tensor* padded_input,
+    const ggml_tensor* filter,
+    int ith,
+    int nth,
+    void*) {
+    const int64_t frame_count = shape->ne[0];
+    const int64_t channel_count = shape->ne[1];
+    const int64_t kernel_size = filter->ne[0];
+
+    for (int64_t channel = ith; channel < channel_count; channel += nth) {
+        const auto* input_row = static_cast<const char*>(padded_input->data) +
+            channel * padded_input->nb[1];
+        const auto* filter_row = static_cast<const char*>(filter->data) +
+            channel * filter->nb[2];
+        auto* output_row = static_cast<char*>(dst->data) + channel * dst->nb[1];
+        auto* output = reinterpret_cast<float*>(output_row);
+        std::fill_n(output, frame_count, 0.0f);
+
+        for (int64_t tap = 0; tap < kernel_size; ++tap) {
+            const float weight = *reinterpret_cast<const float*>(
+                filter_row + tap * filter->nb[0]);
+            for (int64_t frame = 0; frame < frame_count; ++frame) {
+                const float value = *reinterpret_cast<const float*>(
+                    input_row + (frame + tap) * padded_input->nb[0]);
+                output[frame] += value * weight;
+            }
+        }
+    }
+}
+
+static bool can_use_cpu_fsmn_depthwise_f32(
+    const fireredVADContext* ctx,
+    const ggml_tensor* input,
+    const ggml_tensor* filter) {
+    return ggml_backend_is_cpu(ctx->backend) &&
+        input->type == GGML_TYPE_F32 &&
+        filter->type == GGML_TYPE_F32 &&
+        filter->ne[1] == 1 &&
+        filter->ne[2] == input->ne[1];
 }
 
 // Helper: Apply FSMN layer (Feed-Forward Sequential Memory Network)
@@ -658,7 +756,12 @@ static struct ggml_tensor* apply_fsmn_layer(
     
     // Grouped 1D convolution for lookback
     // GGML conv_1d_dw parameters: (ctx, kernel, input, stride, padding, dilation)
-    struct ggml_tensor* lookback_out = ggml_conv_1d_dw(ctx_compute, lookback_filter, x_padded, 1, 0, 1);
+    struct ggml_tensor* lookback_out =
+        can_use_cpu_fsmn_depthwise_f32(ctx, x_reshaped, lookback_filter)
+            ? ggml_map_custom3(
+                ctx_compute, x_reshaped, x_padded, lookback_filter,
+                compute_fsmn_depthwise_f32, GGML_N_TASKS_MAX, nullptr)
+            : ggml_conv_1d_dw(ctx_compute, lookback_filter, x_padded, 1, 0, 1);
     
     // Reshape back to (n_frames, hidden_dim)
     lookback_out = ggml_cont(ctx_compute, ggml_permute(ctx_compute, 
@@ -670,15 +773,32 @@ static struct ggml_tensor* apply_fsmn_layer(
     if (lookahead_filter != nullptr) {
         int lookahead_order = static_cast<int>(lookahead_filter->ne[0]);
         
-        // Pad right for lookahead (future context) on ne[0]
-        struct ggml_tensor* x_padded_ahead = ggml_pad_ext(ctx_compute, x_reshaped, 0, lookahead_order - 1, 0, 0, 0, 0, 0, 0);
+        // PyTorch crops the lookahead output one frame into the future.
+        struct ggml_tensor* x_padded_ahead = ggml_pad_ext(
+            ctx_compute, x_reshaped, 0, lookahead_order, 0, 0, 0, 0, 0, 0);
+        struct ggml_tensor* lookahead_shape = ggml_view_2d(
+            ctx_compute,
+            x_padded_ahead,
+            n_frames + 1,
+            hidden_dim,
+            x_padded_ahead->nb[1],
+            0);
         
-        // Grouped 1D convolution for lookahead (reversed filter)
-        struct ggml_tensor* lookahead_out = ggml_conv_1d_dw(ctx_compute, lookahead_filter, x_padded_ahead, 1, 0, 1);
-        
-        // Reshape back
-        lookahead_out = ggml_cont(ctx_compute, ggml_permute(ctx_compute,
-            ggml_reshape_2d(ctx_compute, lookahead_out, n_frames, hidden_dim), 1, 0, 2, 3));
+        // GGUF lookahead filters are restored to PyTorch time order at load.
+        struct ggml_tensor* lookahead_out =
+            can_use_cpu_fsmn_depthwise_f32(ctx, x_reshaped, lookahead_filter)
+                ? ggml_map_custom3(
+                    ctx_compute, lookahead_shape, x_padded_ahead, lookahead_filter,
+                    compute_fsmn_depthwise_f32, GGML_N_TASKS_MAX, nullptr)
+                : ggml_conv_1d_dw(ctx_compute, lookahead_filter, x_padded_ahead, 1, 0, 1);
+        lookahead_out = ggml_view_2d(
+            ctx_compute,
+            lookahead_out,
+            n_frames,
+            hidden_dim,
+            lookahead_out->nb[1],
+            sizeof(float));
+        lookahead_out = ggml_cont(ctx_compute, ggml_permute(ctx_compute, lookahead_out, 1, 0, 2, 3));
         
         // Add lookahead to result
         result = ggml_add(ctx_compute, result, lookahead_out);
@@ -798,11 +918,9 @@ static float run_firered_inference(
     struct ggml_cgraph* gf = ggml_new_graph(ctx_compute);
     ggml_build_forward_expand(gf, out);
     
-    // Allocate tensors on the backend using gallocr
-    ggml_gallocr_t allocr = ggml_gallocr_new(ggml_backend_get_default_buffer_type(ctx->backend));
-    if (!ggml_gallocr_alloc_graph(allocr, gf)) {
+    // Reuse the context allocator; it grows automatically when a larger graph is needed.
+    if (!ggml_gallocr_alloc_graph(ctx->allocr, gf)) {
         set_error("Failed to allocate graph buffers using ggml_gallocr");
-        ggml_gallocr_free(allocr);
         ggml_free(ctx_compute);
         return 0.0f;
     }
@@ -853,7 +971,6 @@ static float run_firered_inference(
     // Execute compute graph on backend
     if (ggml_backend_graph_compute(ctx->backend, gf) != GGML_STATUS_SUCCESS) {
         set_error("Failed to compute DFSMN inference graph");
-        ggml_gallocr_free(allocr);
         ggml_free(ctx_compute);
         return 0.0f;
     }
@@ -934,6 +1051,26 @@ static float run_firered_inference(
 // Public API Implementation
 // ============================================================================
 
+static constexpr int kMaxInferenceFrames = 30000;
+
+static float run_firered_inference_chunked(
+    fireredVADContext* ctx,
+    const float* features,
+    int n_frames,
+    float* out_probs = nullptr) {
+    float weighted_probability_sum = 0.0f;
+    for (int start = 0; start < n_frames; start += kMaxInferenceFrames) {
+        const int chunk_frames = std::min(kMaxInferenceFrames, n_frames - start);
+        const float* chunk_features =
+            features + static_cast<std::size_t>(start) * ctx->feature_dim;
+        float* chunk_probs = out_probs ? out_probs + start : nullptr;
+        weighted_probability_sum +=
+            run_firered_inference(ctx, chunk_features, chunk_frames, nullptr, chunk_probs) *
+            chunk_frames;
+    }
+    return weighted_probability_sum / n_frames;
+}
+
 fireredVADContext* firered_vad_init(const char* model_path, const fireredVADConfig* config) {
     if (!model_path) {
         set_error("Model path is null");
@@ -945,6 +1082,11 @@ fireredVADContext* firered_vad_init(const char* model_path, const fireredVADConf
     // Copy config or use defaults
     if (config) {
         ctx->config = *config;
+    }
+    if (ctx->config.n_threads <= 0) {
+        set_error("Thread count must be greater than zero");
+        delete ctx;
+        return nullptr;
     }
     
     // Auto-detect mode from filename (always — user can override via config.mode)
@@ -982,6 +1124,9 @@ fireredVADContext* firered_vad_init(const char* model_path, const fireredVADConf
         delete ctx;
         return nullptr;
     }
+    if (ggml_backend_is_cpu(ctx->backend)) {
+        ggml_backend_cpu_set_n_threads(ctx->backend, ctx->config.n_threads);
+    }
     
     // Load GGUF model
     if (!load_gguf_model(ctx, model_path)) {
@@ -991,8 +1136,9 @@ fireredVADContext* firered_vad_init(const char* model_path, const fireredVADConf
     }
     
     // Initialize Fbank feature extractor
-    firered::FbankConfig fbank_config;
+    fireredvad::FbankConfig fbank_config;
     fbank_config.sample_rate = ctx->config.sample_rate_hz;
+    fbank_config.num_threads = ctx->config.n_threads;
     fbank_config.frame_length_ms = 25;  // Standard for speech
     fbank_config.frame_shift_ms = 10;   // Standard for speech
     fbank_config.num_mel_bins = ctx->feature_dim;  // 80 for FireRed-VAD
@@ -1000,7 +1146,7 @@ fireredVADContext* firered_vad_init(const char* model_path, const fireredVADConf
     fbank_config.low_freq = 20.0f;
     fbank_config.high_freq = 8000.0f;
     
-    ctx->fbank_extractor = new firered::FbankExtractor(fbank_config);
+    ctx->fbank_extractor = new fireredvad::FbankExtractor(fbank_config);
     
     std::cout << "[firered VAD] Initialized successfully" << std::endl;
     std::cout << "[firered VAD]   Sample rate: " << ctx->config.sample_rate_hz << " Hz" << std::endl;
@@ -1038,10 +1184,7 @@ float firered_vad_detect(
     
     int n_frames = static_cast<int>(features.size() / ctx->feature_dim);
     
-    // Run DFSMN inference
-    float prob = run_firered_inference(ctx, features.data(), n_frames);
-    
-    return prob;
+    return run_firered_inference_chunked(ctx, features.data(), n_frames);
 }
 
 bool firered_vad_detect_frames(
@@ -1072,8 +1215,9 @@ bool firered_vad_detect_frames(
     // Resize frame probabilities to hold output
     frame_probabilities.resize(n_frames, 0.0f);
     
-    // Run DFSMN inference (returns per-frame probabilities)
-    run_firered_inference(ctx, features.data(), n_frames, nullptr, frame_probabilities.data());
+    // Match the upstream 30,000-frame chunking for long recordings.
+    run_firered_inference_chunked(
+        ctx, features.data(), n_frames, frame_probabilities.data());
     
     return true;
 }
@@ -1470,5 +1614,5 @@ fireredVAD::operator bool() const {
     return ctx_ != nullptr;
 }
 
-} // namespace firered
+} // namespace fireredvad
 

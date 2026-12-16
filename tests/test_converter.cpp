@@ -1,5 +1,5 @@
-#include "firered-vad/converter.h"
-#include "firered-vad/firered_vad.h"
+#include "fireredvad/converter.h"
+#include "fireredvad/firered_vad.h"
 
 #include "ggml.h"
 #include "gguf.h"

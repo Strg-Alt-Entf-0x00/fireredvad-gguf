@@ -1,4 +1,4 @@
-#include <firered-vad/firered_vad.h>
+#include <fireredvad/firered_vad.h>
 
 #include <exception>
 #include <iostream>
@@ -11,7 +11,7 @@ int main(int argc, char** argv) {
         : ".models/gguf/firered-vad-fp32.gguf";
 
     try {
-        firered::fireredVAD detector(modelPath);
+        fireredvad::fireredVAD detector(modelPath);
         const std::vector<float> silence(16000, 0.0f);
         const float probability = detector.detect(silence, 16000);
         if (probability < 0.0f) {

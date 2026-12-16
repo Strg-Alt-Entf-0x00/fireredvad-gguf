@@ -1,4 +1,4 @@
-// firered_vad.h - FireRed Voice Activity Detection
+// firered_vad.h - FireRedVAD Voice Activity Detection
 // State-of-the-Art ML-based VAD for ASR Preprocessing
 //
 // Architecture: DFSMN (Deep Feed-Forward Sequential Memory Network)
@@ -17,7 +17,7 @@
 #include <stdexcept>
 #include <utility>
 
-namespace firered {
+namespace fireredvad {
 
 /// @brief firered VAD context - opaque handle
 struct fireredVADContext;
@@ -66,7 +66,7 @@ struct fireredVADConfig {
     int frame_size_ms = 25;           ///< Frame size in milliseconds (firered uses 25ms)
     int hop_size_ms = 10;             ///< Hop size in milliseconds
     float threshold = 0.5f;           ///< Speech probability threshold
-    int n_threads = 4;                ///< Number of threads for inference
+    int n_threads = 4;                ///< Number of threads for CPU inference
     bool use_gpu = false;             ///< [out] True if CUDA backend is active (auto-detected at init, do not set manually)
     bool enable_cache = false;        ///< Enable stateful FSMN cache for streaming (auto-set to true for stream models)
     fireredVADMode mode = fireredVADMode::Standard;  ///< Operating mode (auto-detected from model filename if not set)
@@ -300,5 +300,7 @@ private:
     fireredVADConfig config_;
 };
 
-} // namespace firered
+} // namespace fireredvad
+
+namespace firered = fireredvad;
 

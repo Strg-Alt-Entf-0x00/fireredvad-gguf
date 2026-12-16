@@ -1,7 +1,0 @@
-@PACKAGE_INIT@
-
-include(CMakeFindDependencyMacro)
-find_dependency(ggml CONFIG REQUIRED)
-include("${CMAKE_CURRENT_LIST_DIR}/firered-vad-targets.cmake")
-set_property(TARGET FireRed::vad APPEND PROPERTY INTERFACE_LINK_LIBRARIES ggml::ggml)
-check_required_components(firered-vad)
