@@ -126,7 +126,7 @@ endif()
 # Platform-specific Settings
 # ============================================================================
 
-if(WIN32 AND TARGET ggml-base AND TARGET ggml-cpu)
+if(WIN32)
     target_compile_definitions(fireredvad PRIVATE
         WIN32_LEAN_AND_MEAN
         NOMINMAX
@@ -161,14 +161,33 @@ function(fireredvad_copy_windows_runtime target_name)
     if(NOT WIN32)
         return()
     endif()
-    set(_runtime_files
-        $<TARGET_FILE:ggml-base>
-        $<TARGET_FILE:ggml-cpu>
-        $<TARGET_FILE:ggml>
-    )
-    if(TARGET ggml-cuda)
-        list(APPEND _runtime_files $<TARGET_FILE:ggml-cuda>)
-    endif()
+    set(_runtime_targets ggml-base ggml)
+    foreach(_cpu_variant IN ITEMS
+            ggml-cpu
+            ggml-cpu-x64
+            ggml-cpu-sse42
+            ggml-cpu-sandybridge
+            ggml-cpu-haswell
+            ggml-cpu-skylakex
+            ggml-cpu-cannonlake
+            ggml-cpu-cascadelake
+            ggml-cpu-icelake
+            ggml-cpu-alderlake)
+        if(TARGET ${_cpu_variant})
+            list(APPEND _runtime_targets ${_cpu_variant})
+        endif()
+    endforeach()
+    foreach(_backend IN ITEMS ggml-cuda ggml-vulkan ggml-metal)
+        if(TARGET ${_backend})
+            list(APPEND _runtime_targets ${_backend})
+        endif()
+    endforeach()
+    set(_runtime_files "")
+    foreach(_runtime_target IN LISTS _runtime_targets)
+        if(TARGET ${_runtime_target})
+            list(APPEND _runtime_files "$<TARGET_FILE:${_runtime_target}>")
+        endif()
+    endforeach()
     add_custom_command(TARGET ${target_name} POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
             ${_runtime_files}
