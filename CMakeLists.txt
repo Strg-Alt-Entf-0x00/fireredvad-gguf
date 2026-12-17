@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.18)
-project(fireredvad VERSION 1.1.0 LANGUAGES CXX)
+project(fireredvad VERSION 1.2.0 LANGUAGES CXX)
 
 if(CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR AND CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
     set(CMAKE_INSTALL_PREFIX "${CMAKE_CURRENT_SOURCE_DIR}/.dist/Release"
@@ -19,7 +19,7 @@ option(fireredvad_BUILD_EXAMPLES "Build FireRedVAD examples" ON)
 option(fireredvad_USE_CUDA "Enable CUDA support" OFF)
 option(fireredvad_BUILD_SHARED "Build shared library" OFF)
 option(fireredvad_BUILD_CONVERTER "Build the native GGUF converter API and CLI" ON)
-option(fireredvad_BUILD_BENCHMARK_TOOLS "Build offline corpus benchmark tools" OFF)
+option(fireredvad_BUILD_BENCHMARK_TOOLS "Build developer-only hidden offline corpus benchmark tools" OFF)
 
 if(fireredvad_USE_CUDA)
     set(GGML_CUDA ON CACHE BOOL "Enable GGML CUDA support")
@@ -34,7 +34,7 @@ if(NOT TARGET ggml)
     include(FetchContent)
     FetchContent_Declare(ggml
         GIT_REPOSITORY https://github.com/ggml-org/ggml.git
-        GIT_TAG v1.2.0
+        GIT_TAG 1b7fc2e968acd728a254926a97e673ce375e0942
         GIT_SHALLOW TRUE
     )
     FetchContent_MakeAvailable(ggml)
@@ -262,7 +262,41 @@ endif()
 # ============================================================================
 
 if(fireredvad_BUILD_EXAMPLES)
-    add_subdirectory(examples)
+    add_executable(fireredvad-basic
+        examples/fireredvad_basic/main.cpp)
+    target_link_libraries(fireredvad-basic PRIVATE fireredvad::vad)
+    target_compile_features(fireredvad-basic PRIVATE cxx_std_20)
+    install(TARGETS fireredvad-basic RUNTIME DESTINATION bin)
+
+    add_executable(fireredvad-cpp-inference
+        examples/fireredvad_cpp_inference/main.cpp)
+    target_link_libraries(fireredvad-cpp-inference PRIVATE fireredvad::vad)
+    target_compile_features(fireredvad-cpp-inference PRIVATE cxx_std_20)
+    install(TARGETS fireredvad-cpp-inference RUNTIME DESTINATION bin)
+
+    add_executable(fireredvad-wav-inference
+        examples/fireredvad_wav_inference/main.cpp)
+    target_link_libraries(fireredvad-wav-inference PRIVATE fireredvad::vad)
+    target_compile_features(fireredvad-wav-inference PRIVATE cxx_std_20)
+    install(TARGETS fireredvad-wav-inference RUNTIME DESTINATION bin)
+
+    add_executable(fireredvad-wasapi-microphone
+        examples/fireredvad_wasapi_microphone/main.cpp)
+    target_link_libraries(fireredvad-wasapi-microphone PRIVATE fireredvad::vad)
+    target_compile_features(fireredvad-wasapi-microphone PRIVATE cxx_std_20)
+    install(TARGETS fireredvad-wasapi-microphone RUNTIME DESTINATION bin)
+
+    foreach(_fireredvad_example IN ITEMS
+        fireredvad-basic
+        fireredvad-cpp-inference
+        fireredvad-wav-inference
+        fireredvad-wasapi-microphone)
+        if(MSVC)
+            target_compile_options(${_fireredvad_example} PRIVATE /W4)
+        else()
+            target_compile_options(${_fireredvad_example} PRIVATE -Wall -Wextra)
+        endif()
+    endforeach()
 endif()
 
 if(fireredvad_BUILD_CONVERTER)
@@ -274,7 +308,12 @@ if(fireredvad_BUILD_CONVERTER)
 endif()
 
 if(fireredvad_BUILD_BENCHMARK_TOOLS)
-    add_executable(fireredvad-corpus-runner tools/firered-vad-corpus-runner.cpp)
+    if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/.tools-py/firered-vad-corpus-runner.cpp")
+        message(FATAL_ERROR
+            "Developer benchmark tools are not included in public source/package distributions.")
+    endif()
+    add_executable(fireredvad-corpus-runner EXCLUDE_FROM_ALL
+        .tools-py/firered-vad-corpus-runner.cpp)
     target_link_libraries(fireredvad-corpus-runner PRIVATE fireredvad::vad)
     target_compile_features(fireredvad-corpus-runner PRIVATE cxx_std_20)
     target_include_directories(fireredvad-corpus-runner PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
@@ -300,7 +339,7 @@ if(BUILD_TESTING)
     endforeach()
     foreach(name IN ITEMS
         firered-vad firered-stream-vad firered-aed)
-        foreach(profile IN ITEMS fp32 int16 int8 int8-ch)
+        foreach(profile IN ITEMS fp32 bf16 int16 int8 int8-ch)
             if(NOT EXISTS "${FIRERED_REFERENCE_ROOT}/${name}-${profile}.gguf")
                 set(FIRERED_SOURCE_MODELS_AVAILABLE FALSE)
             endif()

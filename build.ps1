@@ -185,7 +185,7 @@ try {
     }
     $consumerPrefix = Join-Path $repoRoot '.dist'
     Invoke-LoggedCommand -Executable 'cmake' -Stage 'package-consumer' -Arguments @(
-        '-S', (Join-Path $repoRoot 'tests\package-consumer'),
+        '-S', (Join-Path $repoRoot 'tests\package_consumer'),
         '-B', $consumerDirectory,
         "-DCMAKE_PREFIX_PATH=$installDirectory"
     )
@@ -194,7 +194,7 @@ try {
         '--config', $Configuration,
         '--parallel'
     )
-    $consumerExecutable = Join-Path $consumerDirectory (Join-Path $Configuration 'package-consumer.exe')
+    $consumerExecutable = Join-Path $consumerDirectory (Join-Path $Configuration 'fireredvad-package-consumer.exe')
     Invoke-LoggedCommand -Executable $consumerExecutable -Stage 'package-consumer' -Arguments @()
 
     $stage = 'package'

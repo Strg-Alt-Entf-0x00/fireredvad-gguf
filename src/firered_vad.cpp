@@ -211,6 +211,7 @@ static ggml_type get_inference_tensor_type(ggml_type source_type) {
             return GGML_TYPE_F32;
         case GGML_TYPE_F16:
         case GGML_TYPE_F32:
+        case GGML_TYPE_BF16:
             return source_type;
         default:
             return GGML_TYPE_COUNT;
@@ -568,6 +569,20 @@ static bool load_gguf_model(fireredVADContext* ctx, const char* model_path) {
             for (size_t j = 0; j < values.size(); ++j) {
                 reordered[j] = ggml_fp32_to_fp16(values[j]);
             }
+            ggml_backend_tensor_set(tensor, reordered.data(), 0, tensor_size);
+        } else if (is_lookahead && meta_tensor->type == GGML_TYPE_BF16) {
+            std::vector<float> values(static_cast<size_t>(ggml_nelements(meta_tensor)));
+            const auto* bf16_values = reinterpret_cast<const ggml_bf16_t*>(temp_data.get());
+            for (size_t j = 0; j < values.size(); ++j) {
+                values[j] = ggml_bf16_to_fp32(bf16_values[j]);
+            }
+            if (!restore_lookahead_time_order(values, tensor)) {
+                set_error(std::string("Invalid lookahead filter shape: ") + tname);
+                ggml_free(meta_ctx);
+                return false;
+            }
+            std::vector<ggml_bf16_t> reordered(values.size());
+            ggml_fp32_to_bf16_row(values.data(), reordered.data(), static_cast<int64_t>(values.size()));
             ggml_backend_tensor_set(tensor, reordered.data(), 0, tensor_size);
         } else if (is_lookahead) {
             std::vector<float> values(static_cast<size_t>(ggml_nelements(meta_tensor)));

@@ -2,6 +2,18 @@
 
 Notable user-facing changes are recorded here.
 
+## [1.2.0] - 2026-12-17
+
+### Changed
+
+- Updated the required GGML runtime from v1.2.0 to v1.3.0.
+- Updated installed CMake package requirements and third-party documentation.
+
+### Added
+
+- Added native BF16 GGUF converter output and native loading support for BF16
+  tensor storage while retaining F32 fallback behavior for unsupported backend profiles.
+
 ## [1.1.0] - 2026-12-16
 
 ### Added

@@ -7,9 +7,9 @@ int main(int argc, char** argv) {
     if (argc == 2 && (std::string(argv[1]) == "--help" || std::string(argv[1]) == "-h")) {
         std::cout << "Usage:\n"
                      "  fireredvad-convert <model.pth.tar> <cmvn.ark> <output.gguf> "
-                     "<fp32|int16|int8|int8-ch>\n"
+                     "<fp32|bf16|int16|int8|int8-ch>\n"
                      "  fireredvad-convert <manifest.frvad> <output.gguf> "
-                     "<fp32|int16|int8|int8-ch>\n"
+                     "<fp32|bf16|int16|int8|int8-ch>\n"
                   << "The native checkpoint reader does not execute pickle or load Python.\n";
         return 0;
     }
@@ -20,6 +20,7 @@ int main(int argc, char** argv) {
     const std::string profile = argv[argc - 1];
     fireredvad::fireredVADQuantization quantization;
     if (profile == "fp32") quantization = fireredvad::fireredVADQuantization::FP32;
+    else if (profile == "bf16") quantization = fireredvad::fireredVADQuantization::BF16;
     else if (profile == "int16") quantization = fireredvad::fireredVADQuantization::INT16;
     else if (profile == "int8") quantization = fireredvad::fireredVADQuantization::INT8;
     else if (profile == "int8-ch") quantization = fireredvad::fireredVADQuantization::INT8Channel;

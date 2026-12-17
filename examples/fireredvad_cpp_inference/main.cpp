@@ -1,4 +1,4 @@
-// test_cpp_inference.cpp - Test C++ DFSMN Implementation
+// main.cpp - Test C++ DFSMN Implementation
 // Simple test program to verify C++ VAD is working
 
 #include "fireredvad/firered_vad.h"

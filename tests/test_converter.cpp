@@ -319,6 +319,7 @@ static bool check_profile(
     const int64_t index = gguf_find_tensor(gguf.get(), "dfsmn.fc1.0.weight");
     if (index < 0) return false;
     const ggml_type expected = profile == firered::fireredVADQuantization::FP32 ? GGML_TYPE_F32 :
+        profile == firered::fireredVADQuantization::BF16 ? GGML_TYPE_BF16 :
         profile == firered::fireredVADQuantization::INT16 ? GGML_TYPE_I16 : GGML_TYPE_I8;
     if (gguf_get_tensor_type(gguf.get(), index) != expected) return false;
     if (profile == firered::fireredVADQuantization::FP32) {
@@ -332,7 +333,8 @@ static bool check_profile(
             if (!source || values != std::array<float, 4>{2.0f, 1.0f, 4.0f, 3.0f}) return false;
         }
     }
-    if (profile == firered::fireredVADQuantization::FP32) {
+    if (profile == firered::fireredVADQuantization::FP32 ||
+        profile == firered::fireredVADQuantization::BF16) {
         if (gguf_find_key(gguf.get(), "quantization.dfsmn.fc1.0.weight.scale") >= 0) return false;
     } else {
         const char* key = profile == firered::fireredVADQuantization::INT8Channel
@@ -355,8 +357,9 @@ int main(int argc, char** argv) {
     if (argc != 2) return 2;
     const fs::path root(argv[1]);
     fs::remove_all(root);
-    const std::array<std::pair<const char*, firered::fireredVADQuantization>, 4> profiles = {{
+    const std::array<std::pair<const char*, firered::fireredVADQuantization>, 5> profiles = {{
         {"fp32", firered::fireredVADQuantization::FP32},
+        {"bf16", firered::fireredVADQuantization::BF16},
         {"int16", firered::fireredVADQuantization::INT16},
         {"int8", firered::fireredVADQuantization::INT8},
         {"int8-ch", firered::fireredVADQuantization::INT8Channel},

@@ -1,4 +1,4 @@
-// test_audio_file.cpp - Test C++ VAD with real audio files
+// main.cpp - Test C++ VAD with real audio files
 // Professional WAV file testing for FireRed-VAD
 // Supports 16-bit PCM WAV format (mono/stereo)
 

@@ -1,7 +1,7 @@
 @PACKAGE_INIT@
 
 include(CMakeFindDependencyMacro)
-find_dependency(ggml CONFIG REQUIRED)
+find_dependency(ggml 1.3.0 CONFIG REQUIRED)
 include("${CMAKE_CURRENT_LIST_DIR}/fireredvad-targets.cmake")
 set_property(TARGET fireredvad::vad PROPERTY INTERFACE_LINK_LIBRARIES "")
 if(TARGET ggml::ggml-cuda)

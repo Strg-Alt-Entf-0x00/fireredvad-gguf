@@ -44,6 +44,7 @@ struct EncodedTensor {
     std::vector<int64_t> shape;
     ggml_type type;
     std::vector<float> f32;
+    std::vector<ggml_bf16_t> bf16;
     std::vector<int16_t> i16;
     std::vector<int8_t> i8;
     std::vector<float> scales;
@@ -320,6 +321,12 @@ bool quantize(
         encoded.f32 = std::move(values);
         return true;
     }
+    if (profile == fireredVADQuantization::BF16) {
+        encoded.type = GGML_TYPE_BF16;
+        encoded.bf16.resize(values.size());
+        ggml_fp32_to_bf16_row(values.data(), encoded.bf16.data(), static_cast<int64_t>(values.size()));
+        return true;
+    }
     if (profile == fireredVADQuantization::INT16) {
         encoded.type = GGML_TYPE_I16;
     } else {
@@ -360,6 +367,7 @@ bool quantize(
 const char* profile_name(fireredVADQuantization profile) {
     switch (profile) {
         case fireredVADQuantization::FP32: return "fp32";
+        case fireredVADQuantization::BF16: return "bf16";
         case fireredVADQuantization::INT16: return "int16";
         case fireredVADQuantization::INT8: return "int8";
         case fireredVADQuantization::INT8Channel: return "int8-ch";
@@ -427,11 +435,14 @@ bool write_gguf(
         gguf_add_tensor(gguf.get(), metadata_tensor);
         const void* data = tensor.type == GGML_TYPE_F32
             ? static_cast<const void*>(tensor.f32.data())
+            : tensor.type == GGML_TYPE_BF16
+                ? static_cast<const void*>(tensor.bf16.data())
             : tensor.type == GGML_TYPE_I16
                 ? static_cast<const void*>(tensor.i16.data())
                 : static_cast<const void*>(tensor.i8.data());
         gguf_set_tensor_data(gguf.get(), tensor.name.c_str(), data);
-        if (profile != fireredVADQuantization::FP32) {
+        if (profile != fireredVADQuantization::FP32 &&
+            profile != fireredVADQuantization::BF16) {
             const std::string key = "quantization." + tensor.name +
                 (tensor.per_channel ? ".scales" : ".scale");
             if (tensor.per_channel) {

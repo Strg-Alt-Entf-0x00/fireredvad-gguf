@@ -28,8 +28,9 @@ const std::array<Mode, 3> modes{{
     {"aed", "firered-aed"},
 }};
 
-const std::array<Profile, 4> profiles{{
+const std::array<Profile, 5> profiles{{
     {"fp32", firered::fireredVADQuantization::FP32},
+    {"bf16", firered::fireredVADQuantization::BF16},
     {"int16", firered::fireredVADQuantization::INT16},
     {"int8", firered::fireredVADQuantization::INT8},
     {"int8-ch", firered::fireredVADQuantization::INT8Channel},

@@ -8,6 +8,7 @@ namespace fireredvad {
 /// Supported model profiles emitted by the native converter.
 enum class fireredVADQuantization {
     FP32,
+    BF16,
     INT16,
     INT8,
     INT8Channel,

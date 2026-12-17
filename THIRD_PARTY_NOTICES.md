@@ -6,7 +6,7 @@ copyrights or license terms.
 
 ## GGML
 
-This project fetches GGML v1.2.0 from
+This project fetches GGML v1.3.0 from
 <https://github.com/ggml-org/ggml>. GGML is licensed under MIT. When GGML is
 fetched by this project, CMake installs the complete license text from its
 source tree under `share/licenses/fireredvad/GGML`.

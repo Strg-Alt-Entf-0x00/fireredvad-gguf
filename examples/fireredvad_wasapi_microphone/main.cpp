@@ -73,7 +73,7 @@ void printBar(float prob, float rms) {
 
 int main(int argc, char** argv) {
     if (argc < 2) {
-        std::cerr << "Usage: live_mic_test <path_to_gguf_model>\n";
+        std::cerr << "Usage: fireredvad-wasapi-microphone <path_to_gguf_model>\n";
         return 1;
     }
     std::string model_path = argv[1];

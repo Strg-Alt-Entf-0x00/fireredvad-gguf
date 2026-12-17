@@ -1,12 +1,17 @@
 # FireRed-VAD (C++ / GGUF) - High-Performance Inference Engine
 
-[![Version](https://img.shields.io/badge/version-1.1.0-blue.svg)](https://github.com/Strg-Alt-Entf-0x00/fireredvad-gguf)
+[![Version](https://img.shields.io/badge/version-1.2.0-blue.svg)](https://github.com/Strg-Alt-Entf-0x00/fireredvad-gguf)
 [![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial-blue.svg)](LICENSE)
 [![Status](https://img.shields.io/badge/status-release--ready-brightgreen.svg)]()
+[![C++](https://img.shields.io/badge/C++-20-orange.svg)](https://isocpp.org/)
 
 A C++ inference engine for [FireRedTeam/FireRedVAD](https://huggingface.co/FireRedTeam/FireRedVAD). It provides an end-to-end pipeline including native Kaldi Fbank extraction, CMVN normalization, and GGML-based DFSMN graph execution.
 
-The runtime does not require PyTorch, Torchaudio, or Kaldi. On the benchmark system below, it processed audio at **705.1x real time** with eight CPU threads and was **1.36x faster** than the official Python implementation under the same benchmark protocol.
+The runtime does not require PyTorch, Torchaudio, or Kaldi. The reproducible
+historical benchmark below measured **705.1x real time** with ggml 1.2.0 and
+eight CPU threads, and it **must not be presented as a ggml 1.3.0 result**.
+The 1.3.0 benchmark must be rerun against the same pinned corpus before the
+new software combination is used for performance claims.
 
 ## Key Achievements & Features
 
@@ -48,6 +53,11 @@ guarantee faster CPU inference.
 
 ## Reproducible CPU Benchmark
 
+> **GGML version note:** the benchmark values below were produced with GGML
+> 1.2.0. They are retained as a reproducible historical baseline. A v1.3.0
+> benchmark has not yet been executed because the pinned corpus is unavailable
+> in this checkout.
+
 The following measurement compares standard offline VAD using the official Python implementation and the C++ GGUF runtime on the same 160 annotated AVA-Speech clips. It is an implementation-parity and throughput comparison, not a claim that the dataset establishes general-purpose VAD accuracy.
 
 ### Measurement record
@@ -55,7 +65,7 @@ The following measurement compares standard offline VAD using the official Pytho
 - **Run time:** 2026-12-16 10:53:40 (UTC+01:00)
 - **System:** Windows 11 Pro, build 26200; AMD Ryzen 7 9800X3D, 8 logical CPUs; 31.1 GiB RAM
 - **Execution:** CPU only, eight threads for each implementation; 16 kHz mono audio; standard offline VAD; score threshold `0.4`; post-processing disabled
-- **Software:** CMake 4.3.2, Visual Studio 18 2026 / MSVC 19.50.35722, GGML 1.2.0; Python 3.13.14, NumPy 2.5.4, SoundFile 0.13.1, PyTorch 2.11.0+cu128 in CPU mode
+- **Software:** CMake 4.3.2, Visual Studio 18 2026 / MSVC 19.50.35722, GGML 1.2.0 (historical baseline); Python 3.13.14, NumPy 2.5.4, SoundFile 0.13.1, PyTorch 2.11.0+cu128 in CPU mode
 - **Dataset:** [`nccratliri/vad-human-ava-speech`](https://huggingface.co/datasets/nccratliri/vad-human-ava-speech), revision `fefdf18c196e4b3de0c2cf84652e3983efb8530d`; 158 training clips and 2 test clips, 142,800 seconds of audio
 - **Python reference:** [`FireRedTeam/FireRedVAD`](https://github.com/FireRedTeam/FireRedVAD), revision `c30ec49e8cc69642b0ee65362eba11b9d11c6e54`
 - **Feature and scoring protocol:** 25 ms windows, 10 ms frame shift, frame scores aligned to window midpoints (first midpoint at 12.5 ms). Only `human_SPEECH` intervals are positive; threshold `0.4` is the upstream default and was not fitted to this dataset. Results are reported both on all aligned frames and after excluding frames within 200 ms of annotated speech boundaries. The 95% confidence intervals are percentile bootstrap intervals over clips (10,000 resamples, fixed seed `20261216`).
@@ -101,34 +111,12 @@ The measurement used the standard FP32 C++ model and official Python checkpoint.
 | C++ benchmark runner | `fd47ddd513cfc18309a321b6c1f7d456b86cbfac76454e0efcde572c9e58943b` |
 | Python benchmark script | `00bce8b483aaff4aff5e75cbbd9c0fab91f6e08adba7ef4238ec26974c4d29f9` |
 
-### Reproducing the comparison
+### Benchmark tooling scope
 
-Obtain the dataset at the revision above, the official Python source at its pinned revision, the matching `model.pth.tar` and `cmvn.ark`, and a standard FP32 GGUF converted from those same checkpoint files. Install the upstream Python dependencies in a CPU-capable Python environment. Then, from the project root, configure and build the benchmark runner:
-
-```powershell
-cmake -S . -B build-benchmark -DCMAKE_BUILD_TYPE=Release -Dfireredvad_BUILD_EXAMPLES=OFF -Dfireredvad_BUILD_BENCHMARK_TOOLS=ON
-cmake --build build-benchmark --config Release --target fireredvad-corpus-runner
-```
-
-Set the following environment variables to the local dataset root, directory containing the official checkpoint and CMVN files, matching GGUF model, and pinned Python source checkout. The dataset root must contain `train` and `test` directories with annotated mono 16 kHz WAV files. For a Visual Studio multi-configuration build, the runner is normally under `build-benchmark\Release`; adjust this path if using a different generator.
-
-```powershell
-$env:AVA_SPEECH_ROOT = 'path\to\ava-speech'
-$env:FIREREDVAD_PY_MODEL = 'path\to\official-vad-model'
-$env:FIREREDVAD_GGUF_MODEL = 'path\to\firered-vad-fp32.gguf'
-$env:FIREREDVAD_REFERENCE_ROOT = 'path\to\pinned-FireRedVAD-source'
-
-python tools-py\fireredvad_corpus_benchmark.py `
-  --dataset-root $env:AVA_SPEECH_ROOT `
-  --model-dir $env:FIREREDVAD_PY_MODEL `
-  --cpp-model $env:FIREREDVAD_GGUF_MODEL `
-  --cpp-runner build-benchmark\Release\firered-vad-corpus-runner.exe `
-  --reference-source $env:FIREREDVAD_REFERENCE_ROOT `
-  --output-dir benchmark-output `
-  --split all --threads 8 --repeats 3
-```
-
-The script verifies the Python source revision, validates the audio and annotations, and writes frame scores, per-clip timings, and a JSON report to the selected output directory. The published timing is the sum of per-clip medians from three runs. For timing stability, run on an otherwise idle machine; do not compare results across systems without recording the changed hardware and software.
+Benchmark sources and corpus download helpers are developer-only. They are not
+installed, packaged, or documented as public user dependencies. The public
+package exposes only the FireRedVAD library, converter, examples, headers, and
+CMake package.
 
 ## C++ Integration (CMake)
 
@@ -208,7 +196,7 @@ set, reads the supported Kaldi CMVN matrix natively, and derives its 80
 mean/variance values; unsupported checkpoint or CMVN layouts are rejected.
 Example:
 
-- `fireredvad-convert <model.pth.tar> <cmvn.ark> <output.gguf> <fp32|int16|int8|int8-ch>`
+- `fireredvad-convert <model.pth.tar> <cmvn.ark> <output.gguf> <fp32|bf16|int16|int8|int8-ch>`
 - The safe text interchange remains available: `fireredvad-convert <manifest.frvad> <output.gguf> <profile>`.
 - `tools-py/fireredvad_models_converter/fireredvad_convert_models.py`: Legacy Python exporter for trusted PyTorch source archives. It performs FSMN lookahead-filter time reversal for GGML cross-correlation.
 - `tools-py/fireredvad_download_models_py.bat`: Fetches the original PyTorch weights.
@@ -249,8 +237,9 @@ are fixed: 45 tensors for `vad` and `aed`, and 37 for `stream-vad` (which omits
 lookahead filters). The converter reverses the lookahead-kernel time axis to
 match GGML cross-correlation.
 
-Supported output profiles are `fp32`, `int16`, `int8` (symmetric per-tensor),
-and `int8-ch` (symmetric per-output-channel). These are project-specific
+Supported output profiles are `fp32`, `bf16`, `int16`, `int8` (symmetric per-tensor),
+and `int8-ch` (symmetric per-output-channel). BF16 uses ggml v1.3.0 native
+BF16 tensor storage. The INT profiles are project-specific
 encodings, not GGML block quantization formats: quantized values use GGML
 `I16` or `I8` tensors with matching scale metadata, then are dequantized to
 FP32 by this runtime. Generic `Q8_0` is neither produced nor supported.
