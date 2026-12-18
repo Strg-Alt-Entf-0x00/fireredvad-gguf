@@ -2,6 +2,13 @@
 
 Notable user-facing changes are recorded here.
 
+## [Unreleased]
+
+### Fixed
+
+- Fix the installed-package consumer source path after standardizing its
+  directory name.
+
 ## [1.2.0] - 2026-12-17
 
 ### Changed

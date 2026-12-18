@@ -185,7 +185,7 @@ try {
     }
     $consumerPrefix = Join-Path $repoRoot '.dist'
     Invoke-LoggedCommand -Executable 'cmake' -Stage 'package-consumer' -Arguments @(
-        '-S', (Join-Path $repoRoot 'tests\package_consumer'),
+        '-S', (Join-Path $repoRoot 'tests\package-consumer'),
         '-B', $consumerDirectory,
         "-DCMAKE_PREFIX_PATH=$installDirectory"
     )

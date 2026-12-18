@@ -1,8 +1,8 @@
-# FireRed-VAD (C++ / GGUF) - High-Performance Inference Engine
+# FireRed-VAD (C++ / GGUF)
 
 [![Version](https://img.shields.io/badge/version-1.2.0-blue.svg)](https://github.com/Strg-Alt-Entf-0x00/fireredvad-gguf)
 [![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial-blue.svg)](LICENSE)
-[![Status](https://img.shields.io/badge/status-release--ready-brightgreen.svg)]()
+[![CI](https://github.com/Strg-Alt-Entf-0x00/fireredvad-gguf/actions/workflows/ci.yml/badge.svg)](https://github.com/Strg-Alt-Entf-0x00/fireredvad-gguf/actions/workflows/ci.yml)
 [![C++](https://img.shields.io/badge/C++-20-orange.svg)](https://isocpp.org/)
 
 A C++ inference engine for [FireRedTeam/FireRedVAD](https://huggingface.co/FireRedTeam/FireRedVAD). It provides an end-to-end pipeline including native Kaldi Fbank extraction, CMVN normalization, and GGML-based DFSMN graph execution.
@@ -13,7 +13,7 @@ eight CPU threads, and it **must not be presented as a ggml 1.3.0 result**.
 The 1.3.0 benchmark must be rerun against the same pinned corpus before the
 new software combination is used for performance claims.
 
-## Key Achievements & Features
+## Features
 
 - **Measured PyTorch score agreement**: On the pinned 160-clip corpus, aggregate frame metrics closely match the official implementation. Individual frame scores are not bit-identical; full error measurements are published below.
 - **CPU inference**: Built on [GGML](https://github.com/ggml-org/ggml), with a reused graph allocator and long-input chunking aligned to the official implementation.
