@@ -4,6 +4,13 @@ Notable user-facing changes are recorded here.
 
 ## [Unreleased]
 
+### Changed
+
+- Added an optional public `benchmarks/` target with synthetic inference timing
+  and an explicit external corpus-directory interface.
+- Move the Windows live-microphone check out of the installed examples and
+  into an opt-in manual-test target with a pinned WASAPI dependency.
+
 ### Fixed
 
 - Fix the installed-package consumer source path after standardizing its

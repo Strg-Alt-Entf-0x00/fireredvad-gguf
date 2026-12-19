@@ -183,6 +183,33 @@ installation. On success it creates a timestamped ZIP in `dist/packages`,
 alongside a SHA-256 checksum file. CPU and CUDA packages are built separately
 and contain the matching GGML runtime files.
 
+## Public benchmark
+
+The native benchmark is opt-in, excluded from normal builds, and not installed
+or included in release packages:
+
+```powershell
+.\build.ps1 -Benchmarks -Target fireredvad-benchmark
+.\.builds\CPU\Release\benchmarks\Release\fireredvad-benchmark.exe `
+  --model D:/path/to/firered-vad-fp32.gguf `
+  --repeats 500
+```
+
+It measures synthetic one-second 16 kHz mono inputs by default. Pass
+`--corpus-dir D:/path/to/corpus` to process externally supplied 16 kHz mono
+PCM16 WAV files recursively. The benchmark does not download corpora or embed
+machine-specific paths; keep corpora and reports outside the source tree.
+
+## Optional Windows microphone manual test
+
+The interactive WASAPI microphone check is separate from the public examples
+and disabled by default. See
+[`tests/manual/wasapi_microphone/README.md`](tests/manual/wasapi_microphone/README.md)
+for the Windows/MSVC build and run steps. The test uses the pinned
+`windows-audio-session-api` dependency only when enabled; it is not installed
+or included in release packages. Portable WAV inference remains available
+through the regular example.
+
 ## Tooling & Scripts
 
 The repository includes both a legacy Python exporter and a native C++ GGUF

@@ -19,7 +19,9 @@ option(fireredvad_BUILD_EXAMPLES "Build FireRedVAD examples" ON)
 option(fireredvad_USE_CUDA "Enable CUDA support" OFF)
 option(fireredvad_BUILD_SHARED "Build shared library" OFF)
 option(fireredvad_BUILD_CONVERTER "Build the native GGUF converter API and CLI" ON)
-option(fireredvad_BUILD_BENCHMARK_TOOLS "Build developer-only hidden offline corpus benchmark tools" OFF)
+option(fireredvad_BUILD_BENCHMARKS "Build optional public FireRedVAD benchmarks" OFF)
+option(fireredvad_BUILD_WASAPI_MANUAL_TEST
+    "Build the optional Windows WASAPI microphone manual test" OFF)
 
 if(fireredvad_USE_CUDA)
     set(GGML_CUDA ON CACHE BOOL "Enable GGML CUDA support")
@@ -299,23 +301,33 @@ if(fireredvad_BUILD_EXAMPLES)
     target_compile_features(fireredvad-wav-inference PRIVATE cxx_std_20)
     install(TARGETS fireredvad-wav-inference RUNTIME DESTINATION bin)
 
-    add_executable(fireredvad-wasapi-microphone
-        examples/fireredvad_wasapi_microphone/main.cpp)
-    target_link_libraries(fireredvad-wasapi-microphone PRIVATE fireredvad::vad)
-    target_compile_features(fireredvad-wasapi-microphone PRIVATE cxx_std_20)
-    install(TARGETS fireredvad-wasapi-microphone RUNTIME DESTINATION bin)
-
     foreach(_fireredvad_example IN ITEMS
         fireredvad-basic
         fireredvad-cpp-inference
-        fireredvad-wav-inference
-        fireredvad-wasapi-microphone)
+        fireredvad-wav-inference)
         if(MSVC)
             target_compile_options(${_fireredvad_example} PRIVATE /W4)
         else()
             target_compile_options(${_fireredvad_example} PRIVATE -Wall -Wextra)
         endif()
     endforeach()
+endif()
+
+if(fireredvad_BUILD_WASAPI_MANUAL_TEST)
+    if(NOT WIN32 OR NOT MSVC)
+        message(FATAL_ERROR
+            "The WASAPI microphone manual test requires Windows and MSVC.")
+    endif()
+
+    include(FetchContent)
+    set(WASAPI_BUILD_EXAMPLES OFF CACHE BOOL "Disable WASAPI examples" FORCE)
+    set(WASAPI_BUILD_TESTS OFF CACHE BOOL "Disable WASAPI tests" FORCE)
+    FetchContent_Declare(wasapi
+        GIT_REPOSITORY https://github.com/Strg-Alt-Entf-0x00/windows-audio-session-api.git
+        GIT_TAG 50f675939e973794827d321d7cac36355be1b010
+    )
+    FetchContent_MakeAvailable(wasapi)
+    set_property(DIRECTORY "${wasapi_SOURCE_DIR}" PROPERTY EXCLUDE_FROM_ALL TRUE)
 endif()
 
 if(fireredvad_BUILD_CONVERTER)
@@ -326,20 +338,12 @@ if(fireredvad_BUILD_CONVERTER)
     install(TARGETS fireredvad-convert RUNTIME DESTINATION bin)
 endif()
 
-if(fireredvad_BUILD_BENCHMARK_TOOLS)
-    if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/.tools-py/firered-vad-corpus-runner.cpp")
-        message(FATAL_ERROR
-            "Developer benchmark tools are not included in public source/package distributions.")
-    endif()
-    add_executable(fireredvad-corpus-runner EXCLUDE_FROM_ALL
-        .tools-py/firered-vad-corpus-runner.cpp)
-    target_link_libraries(fireredvad-corpus-runner PRIVATE fireredvad::vad)
-    target_compile_features(fireredvad-corpus-runner PRIVATE cxx_std_20)
-    target_include_directories(fireredvad-corpus-runner PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+if(fireredvad_BUILD_BENCHMARKS)
+    add_subdirectory(benchmarks)
 endif()
 
 include(CTest)
-if(BUILD_TESTING)
+if(BUILD_TESTING OR fireredvad_BUILD_WASAPI_MANUAL_TEST)
     add_subdirectory(tests)
 endif()
 

@@ -11,6 +11,16 @@ This project fetches GGML v1.3.0 from
 fetched by this project, CMake installs the complete license text from its
 source tree under `share/licenses/fireredvad/GGML`.
 
+## Optional Windows manual-test dependency
+
+The WASAPI microphone manual test can fetch
+<https://github.com/Strg-Alt-Entf-0x00/windows-audio-session-api> at commit
+`50f675939e973794827d321d7cac36355be1b010`. The pinned commit is licensed
+under PolyForm Noncommercial 1.0.0; its full terms and required copyright
+notice are included in this repository's `LICENSE`. The dependency is fetched
+only when the manual-test option is enabled and is not installed or included
+in release packages.
+
 ## FireRedVAD model
 
 When the optional pre-converted FireRedVAD GGUF model is included in an

@@ -3,7 +3,8 @@ param(
     [ValidateSet('CPU', 'CUDA')]
     [string]$Backend = 'CPU',
     [ValidateSet('Release', 'Debug')]
-    [string]$Configuration = 'Release'
+    [string]$Configuration = 'Release',
+    [switch]$Benchmarks
 )
 
 $ErrorActionPreference = 'Stop'
@@ -141,12 +142,15 @@ Write-BuildLog -Level 'START' -Stage 'build' -Message 'Build started'
 
 try {
     $cuda = if ($Backend -eq 'CUDA') { 'ON' } else { 'OFF' }
+    $enableBenchmarks = if ($Benchmarks) { 'ON' } else { 'OFF' }
     $configureArguments = @(
         '-S', $repoRoot,
         '-B', $buildDirectory,
         "-DCMAKE_INSTALL_PREFIX=$installDirectory",
         "-DCMAKE_BUILD_TYPE=$Configuration",
         '-Dfireredvad_BUILD_EXAMPLES=ON',
+        '-Dfireredvad_BUILD_WASAPI_MANUAL_TEST=OFF',
+        "-Dfireredvad_BUILD_BENCHMARKS=$enableBenchmarks",
         "-Dfireredvad_USE_CUDA=$cuda",
         "-DGGML_CUDA=$cuda"
     )
